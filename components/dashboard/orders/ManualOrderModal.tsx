@@ -42,6 +42,7 @@ export default function ManualOrderModal({
   const [city, setCity] = useState("");
   const [state, setState] = useState("Lagos");
   const [deliveryMethod, setDeliveryMethod] = useState<"delivery" | "pickup">("delivery");
+  const [pickupLocationId, setPickupLocationId] = useState("badagry-branch");
 
   // Line items
   const [items, setItems] = useState<OrderItem[]>([]);
@@ -161,6 +162,7 @@ export default function ManualOrderModal({
         paymentStatus: orderStatus === "completed" || orderStatus === "processing" ? "paid" : "pending",
         paymentMethod,
         deliveryMethod,
+        pickupLocationId: deliveryMethod === "pickup" ? pickupLocationId : undefined,
         shippingAddress:
           deliveryMethod === "delivery"
             ? {
@@ -263,6 +265,21 @@ export default function ManualOrderModal({
                   <option value="pickup">Depot / Warehouse Pickup</option>
                 </select>
               </div>
+              {deliveryMethod === "pickup" && (
+                <div className="sm:col-span-3">
+                  <Label className="text-[11px] font-bold text-slate-600">Official Pickup Branch Depot</Label>
+                  <select
+                    value={pickupLocationId}
+                    onChange={(e) => setPickupLocationId(e.target.value)}
+                    className="w-full h-10 text-xs rounded-xl bg-white border border-slate-200 px-2 mt-1"
+                  >
+                    <option value="badagry-branch">BADAGRY, LAGOS BRANCH (KM 41 Lagos-Badagry Expressway)</option>
+                    <option value="orile-outlet">ORILE OUTLET (29 Alhaji Raimi Gbaja street, Coker Market, Lagos)</option>
+                    <option value="ojota-outlet">OJOTA CHEMICAL MARKET, MINI OUTLET (Shop 6 @ No. 3 Baale lane, Ojota)</option>
+                    <option value="anambra-outlet">ANAMBRA OUTLET (Shop U60 Building Materials Int'l Market, Ogidi/Onitsha)</option>
+                  </select>
+                </div>
+              )}
               {deliveryMethod === "delivery" && (
                 <>
                   <div className="sm:col-span-2">

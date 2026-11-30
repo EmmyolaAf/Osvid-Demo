@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { MapPin, Check, Loader2 } from "lucide-react";
+import { MapPin, Check, Loader2, Store, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCheckout } from "@/providers/CheckoutProvider";
 
@@ -33,8 +33,8 @@ export function PickupLocationStep() {
   if (isLoadingLocations) {
     return (
       <div className="flex flex-col items-center justify-center py-12 space-y-4">
-        <Loader2 className="h-12 w-12 animate-spin" />
-        <p>Loading locations...</p>
+        <Loader2 className="h-12 w-12 animate-spin text-orange-600" />
+        <p className="text-sm text-slate-500 font-medium">Loading official pickup hubs...</p>
       </div>
     );
   }
@@ -43,9 +43,9 @@ export function PickupLocationStep() {
     return (
       <div className="text-center py-12 space-y-4">
         <MapPin className="h-12 w-12 text-gray-400 mx-auto" />
-        <h3 className="text-xl font-bold">No locations available</h3>
+        <h3 className="text-xl font-bold">No pickup centers available</h3>
         <p className="text-gray-600 mb-6">
-          We couldn&apos;t find any pickup locations in your area.
+          We couldn&apos;t load any pickup hubs at this moment.
         </p>
         <Button onClick={goToPrevStep} variant="outline">
           Go Back
@@ -59,66 +59,87 @@ export function PickupLocationStep() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold">Select Pickup Location</h2>
-        <p className="text-gray-600">
-          Choose where you&apos;ll collect your order
+        <h2 className="text-xl font-bold text-slate-900">Select Official Pickup Hub</h2>
+        <p className="text-gray-600 text-sm mt-1">
+          Select any of our company outlets or factory depots to pick up your order directly at zero delivery fee.
         </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-3">
-          {pickupLocations.map((location) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {pickupLocations.map((location) => {
+          const isSelected = selectedId === location.id;
+          return (
             <div
               key={location.id}
               onClick={() => handleSelect(location.id)}
-              className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                selectedId === location.id
-                  ? "border-primary bg-primary/5"
-                  : "border-gray-200 hover:bg-gray-50"
+              className={`p-4 sm:p-5 rounded-2xl border-2 cursor-pointer transition-all ${
+                isSelected
+                  ? "border-orange-600 bg-orange-50/60 shadow-sm"
+                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80"
               }`}
             >
-              <div className="flex items-start gap-3">
-                <MapPin className="h-5 w-5 mt-0.5 text-gray-600" />
-                <div className="flex-1">
-                  <h3 className="font-medium">{location.name}</h3>
-                  <p className="text-sm text-gray-600">{location.address}</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Open: Mon-Sat, 9am-5pm
-                  </p>
+              <div className="flex items-start gap-3.5">
+                <div
+                  className={`size-10 rounded-xl grid place-items-center shrink-0 ${
+                    isSelected
+                      ? "bg-orange-600 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <Store className="w-5 h-5" />
                 </div>
-                {selectedId === location.id && (
-                  <Check className="h-5 w-5 text-primary" />
-                )}
+
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-bold text-sm text-slate-900 leading-snug">
+                      {location.name}
+                    </h3>
+                    {isSelected && (
+                      <span className="shrink-0 size-5 rounded-full bg-orange-600 text-white grid place-items-center">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                    {location.address}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mt-3 pt-2.5 border-t border-slate-100">
+                    <Clock className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                    <span>{location.businessHours || "Mon-Sat: 8:00 AM - 5:00 PM"}</span>
+                  </div>
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-
-        <div className="h-64 md:h-auto rounded-lg overflow-hidden">
-          {/* <PickupMap
-            locations={pickupLocations}
-            selectedId={selectedId}
-            onSelect={handleSelect}
-          /> */}
-        </div>
+          );
+        })}
       </div>
 
       {selectedLocation && (
-        <div className="p-4 bg-gray-50 rounded-lg">
-          <h4 className="font-medium mb-2">Selected Location</h4>
-          <p>{selectedLocation.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {selectedLocation.address}
-          </p>
+        <div className="p-4 bg-orange-50/80 border border-orange-200 rounded-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <MapPin className="w-5 h-5 text-orange-600 shrink-0" />
+            <div>
+              <p className="text-xs text-orange-800 font-bold">Selected Pickup Destination:</p>
+              <p className="text-xs font-semibold text-slate-800 mt-0.5">
+                {selectedLocation.name} - {selectedLocation.address}
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="flex justify-between pt-6">
-        <Button variant="outline" onClick={goToPrevStep}>
+      <div className="flex justify-between pt-4">
+        <Button variant="outline" onClick={goToPrevStep} className="rounded-xl text-xs font-semibold">
           Back
         </Button>
-        <Button onClick={handleContinue} disabled={!selectedId}>
-          Continue
+        <Button
+          onClick={handleContinue}
+          disabled={!selectedId}
+          className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-semibold px-6"
+        >
+          Continue to Summary
         </Button>
       </div>
     </div>

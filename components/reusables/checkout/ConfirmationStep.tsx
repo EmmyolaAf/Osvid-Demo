@@ -11,7 +11,7 @@ import { format } from "date-fns";
 import { useEffect } from "react";
 
 export function ConfirmationStep() {
-  const { checkoutData, clearCheckoutData } = useCheckout();
+  const { checkoutData, clearCheckoutData, pickupLocations } = useCheckout();
   const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
   const checkoutItems = activeCheckoutItems;
 
@@ -64,6 +64,10 @@ export function ConfirmationStep() {
     );
   }
 
+  const selectedPickupLocation = pickupLocations.find(
+    (l) => l.id === checkoutData.pickupLocationId
+  );
+
   return (
     <div className="py-8 px-4">
       <div className="text-center mb-8">
@@ -85,11 +89,13 @@ export function ConfirmationStep() {
             <h3 className="font-medium">
               {checkoutData.deliveryMethod === "shipping"
                 ? "Delivery to Address"
-                : "Store Pickup"}
+                : "Official Branch Pickup"}
             </h3>
             <p className="text-sm text-muted-foreground">
               {checkoutData.deliveryMethod === "shipping"
                 ? `${checkoutData.shippingAddress?.streetAddress}, ${checkoutData.shippingAddress?.city}`
+                : selectedPickupLocation
+                ? `${selectedPickupLocation.name} - ${selectedPickupLocation.address}`
                 : checkoutData.pickupLocationId}
             </p>
           </div>

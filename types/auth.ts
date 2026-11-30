@@ -202,6 +202,7 @@ export interface Order {
   customerEmail: string;
   customerPhone?: string;
   deliveryMethod: "pickup" | "delivery";
+  pickupLocationId?: string;
   shippingAddress?: ShippingAddress;
   billingAddress?: ShippingAddress;
   items: OrderItem[];

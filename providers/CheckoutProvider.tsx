@@ -76,12 +76,8 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
 
   // Load pickup locations
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setPickupLocations(DEMO_PICKUP_LOCATIONS);
-      setIsLoadingLocations(false);
-    }, 800);
-
-    return () => clearTimeout(timer);
+    setPickupLocations(COMPANY_PICKUP_LOCATIONS);
+    setIsLoadingLocations(false);
   }, []);
 
   const updateCheckoutData = useCallback(
@@ -206,12 +202,38 @@ export function useCheckout() {
   return context;
 }
 
-// Demo data remains the same
-const DEMO_PICKUP_LOCATIONS: PickupLocation[] = [
+// Official Company Pickup Locations
+export const COMPANY_PICKUP_LOCATIONS: PickupLocation[] = [
   {
-    id: "main-office",
-    name: "Main Office",
-    address: "41 Lagos/Badagry Expressway, Ile-Epo Bus-stop, Lagos, Nigeria",
+    id: "badagry-branch",
+    name: "BADAGRY, LAGOS BRANCH (Head Office & Factory)",
+    address: "KM 41 Lagos-Badagry Expressway, Badagry, Lagos.",
+    city: "Badagry",
+    state: "Lagos",
+    businessHours: "Mon-Fri: 8am-5pm | Sat: 9am-2pm",
   },
-  // ...other locations
+  {
+    id: "orile-outlet",
+    name: "ORILE OUTLET (Coker Market)",
+    address: "29 Alhaji Raimi Gbaja street, Marble line, Coker Market, by Odunade Building materials Market, Lagos.",
+    city: "Coker / Orile",
+    state: "Lagos",
+    businessHours: "Mon-Sat: 8am-5:30pm",
+  },
+  {
+    id: "ojota-outlet",
+    name: "OJOTA CHEMICAL MARKET, MINI OUTLET",
+    address: "Shop 6 @ No. 3 Baale lane Off Agbadebo street chemical market, ojota, Lagos state.",
+    city: "Ojota",
+    state: "Lagos",
+    businessHours: "Mon-Sat: 8am-5pm",
+  },
+  {
+    id: "anambra-outlet",
+    name: "ANAMBRA OUTLET (Ogidi / Onitsha Market)",
+    address: "Shop U60 Building Materials international, Market, Ogidi/Onitsha, Anambra state.",
+    city: "Ogidi / Onitsha",
+    state: "Anambra",
+    businessHours: "Mon-Sat: 8am-5pm",
+  },
 ];

@@ -105,7 +105,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     phone: "+234 814 395 9711",
     whatsapp: "+234 912 109 0303",
     email: "info@osvidcompany.com",
-    address: "41 Lagos/Badagry Expressway, Ile-Epo Bus-stop, Lagos, Nigeria",
+    address: "KM 41 Lagos-Badagry Expressway, Badagry, Lagos, Nigeria",
     businessHours: "Mon - Sat: 8:00 AM - 6:00 PM",
   },
   elements: {

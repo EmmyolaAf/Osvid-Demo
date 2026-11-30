@@ -126,21 +126,29 @@ export const generateOrderConfirmationEmail = (
 
       ${
         orderData?.deliveryMethod === "pickup" && orderData.pickupLocationId
-          ? `
+          ? (() => {
+              const branchMap: Record<string, string> = {
+                "badagry-branch": "BADAGRY BRANCH (Head Office & Factory) - KM 41 Lagos-Badagry Expressway, Badagry, Lagos.",
+                "orile-outlet": "ORILE OUTLET - 29 Alhaji Raimi Gbaja street, Marble line, Coker Market, by Odunade Building materials Market, Lagos.",
+                "ojota-outlet": "OJOTA CHEMICAL MARKET (Mini Outlet) - Shop 6 @ No. 3 Baale lane Off Agbadebo street chemical market, ojota, Lagos state.",
+                "anambra-outlet": "ANAMBRA OUTLET - Shop U60 Building Materials international, Market, Ogidi/Onitsha, Anambra state.",
+              };
+              const locText = branchMap[orderData.pickupLocationId] || orderData.pickupLocationId;
+              return `
         <div style="margin: 20px 0;">
-          <h4 style="color: #1a73e8;">Pickup Information</h4>
-          <p>Location: ${escapeHtml(orderData.pickupLocationId)}</p>
-          <p>Ready for pickup in 1-2 hours</p>
+          <h4 style="color: #ea580c;">Official Order Pickup Hub</h4>
+          <p><strong>Location:</strong> ${escapeHtml(locText)}</p>
+          <p>Ready for pickup upon order confirmation during operating hours.</p>
         </div>
-        
-      `
+      `;
+            })()
           : ""
       }
 
       <!-- Footer -->
       <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; color: #64748b; font-size: 0.9em;">
         <p>© ${new Date().getFullYear()} Osvid Chemicals Ltd. All rights reserved.</p>
-        <p>41 Lagos/Badagry Expressway, Lagos, Nigeria</p>
+        <p>KM 41 Lagos-Badagry Expressway, Badagry, Lagos, Nigeria</p>
       </div>
     </div>
   `;

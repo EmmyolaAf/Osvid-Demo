@@ -105,6 +105,14 @@ export default function Footer() {
                   {companyData.phone}
                 </Link>
               </div>
+              <div className="pt-2 text-xs">
+                <Link
+                  href="/contact"
+                  className="hover:underline text-osvid-cream font-medium flex items-center gap-1"
+                >
+                  <span>4 Branches & Pickup Hubs in Lagos & Anambra</span>
+                </Link>
+              </div>
             </address>
           </div>
 

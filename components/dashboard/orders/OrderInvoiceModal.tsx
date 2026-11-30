@@ -130,8 +130,14 @@ export default function OrderInvoiceModal({
                     {order.shippingAddress.city}, {order.shippingAddress.state}
                   </p>
                 </div>
+              ) : order.pickupLocationId ? (
+                <div className="text-slate-600 mt-1 leading-relaxed">
+                  <p className="font-semibold text-slate-800">
+                    Pickup Hub: {order.pickupLocationId}
+                  </p>
+                </div>
               ) : (
-                <p className="text-slate-500 italic mt-1">Standard pickup location</p>
+                <p className="text-slate-500 italic mt-1">Official Company Pickup Depot</p>
               )}
               {order.trackingNumber && (
                 <p className="mt-1 font-mono text-[11px] text-orange-700 font-bold">
