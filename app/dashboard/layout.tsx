@@ -32,6 +32,7 @@ import {
   ChevronDown,
   Mail,
   User,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -164,6 +165,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               title: "Services",
               href: "/dashboard/services",
               icon: Briefcase,
+              allowed: isAdmin || Boolean(perms?.canManageProducts) || Boolean(perms?.canManageWebsite),
+            },
+            {
+              title: "Blog Articles",
+              href: "/dashboard/blogs",
+              icon: BookOpen,
               allowed: isAdmin || Boolean(perms?.canManageProducts) || Boolean(perms?.canManageWebsite),
             },
             {

@@ -121,10 +121,12 @@ export function isOwnedStorageUrl(url?: string | null, expectedBucket: string = 
       return false;
     }
 
-    // Must strictly start with products/ or categories/
+    // Must strictly start with products/, categories/, services/, or blog/
     if (
       !decodedPath.startsWith("products/") &&
-      !decodedPath.startsWith("categories/")
+      !decodedPath.startsWith("categories/") &&
+      !decodedPath.startsWith("services/") &&
+      !decodedPath.startsWith("blog/")
     ) {
       return false;
     }
@@ -136,11 +138,11 @@ export function isOwnedStorageUrl(url?: string | null, expectedBucket: string = 
 }
 
 /**
- * Uploads a product or category image to Firebase Storage with progress tracking
+ * Uploads a catalogue image to Firebase Storage with progress tracking
  */
 export async function uploadCatalogueImage(
   file: File,
-  folder: "products" | "categories" | "services",
+  folder: "products" | "categories" | "services" | "blog",
   onProgress?: UploadProgressCallback
 ): Promise<StorageUploadResult> {
   const validation = validateMediaFile(file);

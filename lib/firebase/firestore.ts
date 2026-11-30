@@ -19,7 +19,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { auth, db } from "./client";
-import { Service } from "@/types";
+import { Service, BlogPost } from "@/types";
 import {
   UserProfile,
   UserRole,
@@ -2467,5 +2467,163 @@ export async function toggleServiceStatusInDb(
   } catch (err: any) {
     console.error("Toggle service status error:", err);
     return { success: false, error: err?.message || "Failed to toggle service status." };
+  }
+}
+
+// ============================================================================
+// BLOG POSTS MANAGEMENT
+// ============================================================================
+
+export function subscribeToBlogPosts(
+  callback: (posts: BlogPost[]) => void,
+  onError?: (err: any) => void
+): () => void {
+  const q = query(collection(db, "blog_posts"), orderBy("publishDate", "desc"));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const posts = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          _id: d.id,
+          title: (data.title || "").replace(/—/g, "-"),
+          slug: data.slug || d.id,
+          excerpt: (data.excerpt || "").replace(/—/g, "-"),
+          content: data.content || "",
+          featuredImage: data.featuredImage || data.image || "/images/placeholder.webp",
+          publishDate: data.publishDate || data.createdAt || new Date().toISOString(),
+          scheduledPublishDate: data.scheduledPublishDate || undefined,
+          isActive: data.isActive !== false,
+          published: data.isActive !== false && data.published !== false && data.isPublished !== false,
+          isPublished: data.isActive !== false && data.published !== false && data.isPublished !== false,
+          author: {
+            name: data.author?.name || "OSVID Technical Team",
+            avatar: data.author?.avatar || undefined,
+          },
+          category: data.category || "Chemical Applications",
+          tags: Array.isArray(data.tags) ? data.tags : [],
+          comments: Number(data.comments) || 0,
+          readTime: data.readTime || "4 min read",
+          createdAt: data.createdAt || new Date().toISOString(),
+          updatedAt: data.updatedAt || new Date().toISOString(),
+        } as unknown as BlogPost;
+      });
+      callback(posts);
+    },
+    (err) => {
+      console.warn("Real-time blog_posts subscription error:", err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveBlogPostToDb(
+  postData: {
+    id?: string;
+    _id?: string;
+    title: string;
+    slug?: string;
+    excerpt?: string;
+    content: string;
+    featuredImage?: string;
+    category?: string;
+    tags?: string[];
+    author?: {
+      name: string;
+      avatar?: string;
+    };
+    readTime?: string;
+    isActive?: boolean;
+    publishDate?: string;
+    scheduledPublishDate?: string;
+  }
+): Promise<{ success: boolean; id?: string; error?: string }> {
+  try {
+    const rawId = postData.id || postData._id;
+    const generatedSlug = (
+      postData.slug ||
+      postData.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)+/g, "")
+    ).trim();
+    const postId = rawId || `post_${generatedSlug || Date.now()}`;
+    const docRef = doc(collection(db, "blog_posts"), postId);
+
+    // Timing & scheduling calculation
+    const isScheduled = Boolean(
+      postData.scheduledPublishDate && new Date(postData.scheduledPublishDate) > new Date()
+    );
+    const effectivePublishDate =
+      postData.scheduledPublishDate || postData.publishDate || new Date().toISOString();
+    const isLiveActive = postData.isActive !== false;
+
+    const cleanData = cleanFirestoreData({
+      title: postData.title.trim().replace(/—/g, "-"),
+      slug: generatedSlug,
+      excerpt: (postData.excerpt || "").trim().replace(/—/g, "-"),
+      content: postData.content,
+      featuredImage: postData.featuredImage || "/images/placeholder.webp",
+      category: postData.category || "Chemical Applications",
+      tags: Array.isArray(postData.tags)
+        ? postData.tags.map((t) => t.trim().replace(/—/g, "-")).filter(Boolean)
+        : [],
+      author: {
+        name: postData.author?.name?.trim().replace(/—/g, "-") || "OSVID Technical Team",
+        avatar: postData.author?.avatar || undefined,
+      },
+      readTime: postData.readTime || "4 min read",
+      isActive: isLiveActive,
+      published: isLiveActive && !isScheduled,
+      isPublished: isLiveActive && !isScheduled,
+      publishDate: effectivePublishDate,
+      scheduledPublishDate: postData.scheduledPublishDate || null,
+      updatedAt: new Date().toISOString(),
+    });
+
+    const existingSnap = await getDoc(docRef);
+    if (!existingSnap.exists()) {
+      (cleanData as any).createdAt = new Date().toISOString();
+      (cleanData as any).comments = 0;
+    }
+
+    await setDoc(docRef, cleanData, { merge: true });
+    return { success: true, id: postId };
+  } catch (err: any) {
+    console.error("Save blog post to DB error:", err);
+    return { success: false, error: err?.message || "Failed to save blog article." };
+  }
+}
+
+export async function deleteBlogPostFromDb(
+  postId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await deleteDoc(doc(collection(db, "blog_posts"), postId));
+    return { success: true };
+  } catch (err: any) {
+    console.error("Delete blog post error:", err);
+    return { success: false, error: err?.message || "Failed to delete blog article." };
+  }
+}
+
+export async function toggleBlogPostStatusInDb(
+  postId: string,
+  currentStatus: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const docRef = doc(collection(db, "blog_posts"), postId);
+    const newStatus = !currentStatus;
+    await updateDoc(docRef, {
+      isActive: newStatus,
+      published: newStatus,
+      isPublished: newStatus,
+      updatedAt: new Date().toISOString(),
+    });
+    return { success: true };
+  } catch (err: any) {
+    console.error("Toggle blog post status error:", err);
+    return { success: false, error: err?.message || "Failed to toggle blog post status." };
   }
 }

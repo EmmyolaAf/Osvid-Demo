@@ -1,7 +1,7 @@
 "use client";
 
 // app/components/reusables/sections/BlogSection.client.tsx
-import React from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
@@ -9,12 +9,32 @@ import BlogCard from "../cards/BlogCard";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { BlogPost } from "@/types";
+import { subscribeToBlogPosts } from "@/lib/firebase/firestore";
 
 interface BlogSectionClientProps {
   posts: BlogPost[];
 }
 
-export default function BlogSectionClient({ posts }: BlogSectionClientProps) {
+export default function BlogSectionClient({ posts: initialPosts = [] }: BlogSectionClientProps) {
+  const [posts, setPosts] = useState<BlogPost[]>(initialPosts);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToBlogPosts((realtimeList) => {
+      const now = new Date();
+      const live = realtimeList.filter((p) => {
+        if (p.isActive === false) return false;
+        if (p.scheduledPublishDate && new Date(p.scheduledPublishDate) > now) return false;
+        return true;
+      });
+      setPosts(live.slice(0, 3));
+    });
+    return () => unsubscribe();
+  }, []);
+
+  if (!posts || posts.length === 0) {
+    return null;
+  }
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -88,7 +108,7 @@ export default function BlogSectionClient({ posts }: BlogSectionClientProps) {
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10 py-6"
         >
           {posts.map((post, index) => (
-            <motion.div key={index} variants={itemVariants}>
+            <motion.div key={post.id || post.slug || index} variants={itemVariants}>
               <BlogCard post={post} />
             </motion.div>
           ))}

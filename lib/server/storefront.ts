@@ -554,10 +554,13 @@ export async function getServerBlogPosts(): Promise<StorefrontResult<BlogPost[]>
         .get()
     );
 
+    const now = new Date();
     const posts: BlogPost[] = snapshot.docs
       .filter((d: QueryDocumentSnapshot<DocumentData>) => {
         const data = d.data();
-        return data.isActive !== false && data.published !== false && data.isPublished !== false;
+        if (data.isActive === false || data.published === false || data.isPublished === false) return false;
+        if (data.scheduledPublishDate && new Date(data.scheduledPublishDate) > now) return false;
+        return true;
       })
       .map((d: QueryDocumentSnapshot<DocumentData>) => {
         const data = d.data();
@@ -611,7 +614,9 @@ export async function getServerBlogPostBySlug(
     if (!snapshot.empty) {
       const docSnap = snapshot.docs[0];
       const data = docSnap.data();
-      if (data.isActive !== false && data.published !== false && data.isPublished !== false) {
+      const now = new Date();
+      const isScheduledFuture = data.scheduledPublishDate && new Date(data.scheduledPublishDate) > now;
+      if (data.isActive !== false && data.published !== false && data.isPublished !== false && !isScheduledFuture) {
         return {
           success: true,
           data: {

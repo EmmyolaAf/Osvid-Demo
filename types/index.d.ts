@@ -161,13 +161,22 @@ export interface BlogPost {
   content: string | { richText?: any[]; nodes?: any[]; documentStyle?: any };
   featuredImage?: string;
   publishDate?: string | Date;
+  scheduledPublishDate?: string;
+  isActive?: boolean;
+  published?: boolean;
+  isPublished?: boolean;
+  priority?: number;
+  readTime?: number;
   author?: {
     name: string;
     avatar?: string;
+    role?: string;
   };
   category?: string;
   tags?: string[];
   comments?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProductCategory {

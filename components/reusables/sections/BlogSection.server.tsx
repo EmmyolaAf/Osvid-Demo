@@ -7,7 +7,5 @@ export default async function BlogSection() {
   const result = await getBlogPosts();
   const posts = result.success ? result.data.slice(0, 3) : [];
 
-  if (!posts.length) return null;
-
   return <BlogSectionClient posts={posts} />;
 }
