@@ -41,6 +41,7 @@ interface ProductCardProps {
     category?: string;
     productType?: "simple" | "variable" | "grouped";
     variations?: any[];
+    attributes?: any[];
     pricingTierId?: string;
     pricingTierName?: string;
     pricingTiers?: PricingTierItem[];
@@ -70,10 +71,27 @@ export default function ProductCard({
   const { cart, addToCart, initiateBuyNow } = useCart();
 
   const mainImage = product.imageUrl || product.image || "/images/placeholder.webp";
-  const isVariableWithOptions =
-    product.productType === "variable" &&
-    Array.isArray(product.variations) &&
-    product.variations.length > 1;
+  const isVariableProduct =
+    product.productType === "variable" ||
+    (Array.isArray(product.variations) && product.variations.length > 0) ||
+    (Array.isArray((product as any).attributes) && (product as any).attributes.length > 0);
+
+  const ptsPerUnit = Number(product.pointsPerUnit) || 1;
+  const wholesaleKickInPoints =
+    product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
+      ? Number(product.pointsThreshold)
+      : product.volumeDiscountThreshold !== undefined && Number(product.volumeDiscountThreshold) > 0
+      ? Number(product.volumeDiscountThreshold)
+      : product.pricingTiers && product.pricingTiers.length > 0
+      ? Number(product.pricingTiers[0].minQuantity)
+      : 10;
+
+  const wholesaleDiscountPct =
+    product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
+      ? Number(product.pointsDiscountPercentage)
+      : product.volumeDiscountPercentage !== undefined && Number(product.volumeDiscountPercentage) > 0
+      ? Number(product.volumeDiscountPercentage)
+      : product.pricingTiers?.[0]?.discountPercentage || 10;
 
   // Determine effective display price
   let displayPrice = product.price;
@@ -167,7 +185,7 @@ export default function ProductCard({
     e.preventDefault();
     e.stopPropagation();
 
-    if (isVariableWithOptions) {
+    if (isVariableProduct) {
       router.push(`/shop/${product.slug}?buyNow=1`);
       return;
     }
@@ -332,7 +350,7 @@ export default function ProductCard({
               {displayPrice !== undefined && (
                 <>
                   <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
-                    {isVariableWithOptions && !hasDiscount ? "From " : ""}
+                    {isVariableProduct && !hasDiscount ? "From " : ""}
                     {hasDiscount
                       ? formatCurrency(currency, Number(displayDiscountPrice))
                       : formatCurrency(currency, Number(displayPrice))}
@@ -352,37 +370,50 @@ export default function ProductCard({
             </span>
           </div>
 
-          {product.pointsPerUnit !== undefined && product.pointsPerUnit > 0 && (
-            <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-900 bg-amber-50/90 border border-amber-200/90 px-2 py-0.5 rounded-lg w-fit">
-              <Sparkles size={11} className="text-amber-600 shrink-0" />
-              <span>
-                Earns {product.pointsPerUnit} pts/unit
-                {product.pointsThreshold ? ` • ${product.pointsDiscountPercentage || 0}% off at ${product.pointsThreshold} pts` : ""}
-              </span>
+          {/* Wholesale Points Notice for Simple Products */}
+          {!isVariableProduct && (
+            <div className="p-2 rounded-xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/90 text-amber-950 text-xs space-y-0.5">
+              <div className="flex items-center gap-1.5 font-bold text-[11px] text-amber-900">
+                <Sparkles size={12} className="text-amber-600 shrink-0" />
+                <span>
+                  Wholesale points start calculating at <strong>{wholesaleKickInPoints} {product.pointsThreshold ? "pts" : (product.volumeUnit || "units")}</strong>
+                </span>
+              </div>
+              <p className="text-[10px] text-amber-800/80 font-medium">
+                Earns {ptsPerUnit} pts/unit • Unlock {wholesaleDiscountPct}% wholesale discount on qualification
+              </p>
             </div>
           )}
 
-          {/* Action CTAs: Direct Buy Now & Add to Cart / Select Options */}
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <Button
-              onClick={handleBuyNow}
-              className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
-            >
-              <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
-              <span>Buy Now</span>
-            </Button>
+          {/* Multiple Variations Notice for Variable Products */}
+          {isVariableProduct && (
+            <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg w-full">
+              <Layers size={11} className="text-orange-600 shrink-0" />
+              <span>Multiple specifications & sizes available</span>
+            </div>
+          )}
 
-            {isVariableWithOptions ? (
-              <Link href={`/shop/${product.slug}`} className="block w-full">
-                <Button
-                  variant="outline"
-                  className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-600 hover:bg-orange-50 text-slate-800 hover:text-orange-600 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                  <span>Options</span>
-                </Button>
-              </Link>
-            ) : (
+          {/* Action CTAs: Variable products require choosing option & quantity */}
+          {isVariableProduct ? (
+            <Link href={`/shop/${product.slug}`} className="block w-full pt-1">
+              <Button
+                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-2 text-center whitespace-normal break-words leading-tight cursor-pointer"
+              >
+                <Layers className="h-4 w-4 text-white shrink-0" />
+                <span>Select Option & Quantity</span>
+                <ArrowRight className="h-3.5 w-3.5 text-white shrink-0" />
+              </Button>
+            </Link>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button
+                onClick={handleBuyNow}
+                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+              >
+                <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
+                <span>Buy Now</span>
+              </Button>
+
               <Button
                 onClick={handleAddToCart}
                 disabled={isAddingToCart}
@@ -410,8 +441,8 @@ export default function ProductCard({
                   </>
                 )}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </FadeInAnimationWrapper>

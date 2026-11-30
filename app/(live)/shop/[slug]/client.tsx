@@ -45,36 +45,46 @@ interface ProductDetailsClientProps {
 export default function ProductDetailsClient({ product }: ProductDetailsClientProps) {
   const searchParams = useSearchParams();
   const { addToCart, initiateBuyNow, openCart } = useCart();
-  const isVariable = product.productType === "variable" && (product.variations?.length || 0) > 0;
+  const isVariable =
+    product.productType === "variable" ||
+    (Array.isArray(product.variations) && product.variations.length > 0) ||
+    (Array.isArray(product.attributes) && product.attributes.length > 0);
   const isGrouped = product.productType === "grouped";
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
 
-  // Attributes state for variable products
-  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(() => {
-    if (isVariable && product.attributes && product.attributes.length > 0) {
-      const initial: Record<string, string> = {};
-      product.attributes.forEach((attr) => {
-        if (attr.values && attr.values.length > 0) {
-          initial[attr.name] = attr.values[0];
-        }
-      });
-      return initial;
-    }
-    return {};
-  });
+  // Attributes state for variable products - initialize empty so user MUST select option
+  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+  const [selectedVariationId, setSelectedVariationId] = useState<string>("");
 
-  // Find matching variation based on selectedAttributes
+  // Find matching variation based on selectedVariationId or selectedAttributes
   const selectedVariation: ProductVariation | undefined = useMemo(() => {
-    if (!isVariable || !product.variations || product.variations.length === 0) {
-      return undefined;
+    if (!isVariable) return undefined;
+    if (selectedVariationId && product.variations) {
+      const found = product.variations.find((v) => v.id === selectedVariationId);
+      if (found) return found;
     }
-    return product.variations.find((v) => {
-      const attrs = v.attributes || {};
-      return Object.entries(selectedAttributes).every(
-        ([key, val]) => !attrs[key] || attrs[key] === val
-      );
-    }) || product.variations[0];
-  }, [isVariable, product.variations, selectedAttributes]);
+    if (product.variations && product.variations.length > 0 && Object.keys(selectedAttributes).length > 0) {
+      return product.variations.find((v) => {
+        const attrs = v.attributes || {};
+        return Object.entries(selectedAttributes).every(
+          ([key, val]) => !attrs[key] || attrs[key] === val
+        );
+      });
+    }
+    return undefined;
+  }, [isVariable, product.variations, selectedVariationId, selectedAttributes]);
+
+  // Enforce required option selection for variable products
+  const hasSelectedRequiredOptions = useMemo(() => {
+    if (!isVariable) return true;
+    if (product.attributes && product.attributes.length > 0) {
+      return product.attributes.every((attr) => Boolean(selectedAttributes[attr.name]));
+    }
+    if (product.variations && product.variations.length > 0) {
+      return Boolean(selectedVariation || selectedVariationId);
+    }
+    return false;
+  }, [isVariable, product.attributes, product.variations, selectedAttributes, selectedVariation, selectedVariationId]);
 
   const [quantity, setQuantity] = useState(1);
   const [activeImage, setActiveImage] = useState(
@@ -97,7 +107,9 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   const currentStock = selectedVariation ? selectedVariation.stockQuantity : product.stockQuantity;
   const currentStockStatus = selectedVariation ? selectedVariation.stockStatus : "instock";
 
-  const inStock = currentStock > 0 && currentStockStatus !== "outofstock" && currentStockStatus !== "out_of_stock" && product.isActive !== false;
+  const inStock = (!isVariable || hasSelectedRequiredOptions)
+    ? currentStock > 0 && currentStockStatus !== "outofstock" && currentStockStatus !== "out_of_stock" && product.isActive !== false
+    : true;
   const isLowStock = inStock && currentStock <= 10;
 
   // Active variation tiers and volume calculations
@@ -115,6 +127,35 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
     product.volumeDiscountPercentage !== undefined ? Number(product.volumeDiscountPercentage) : 0;
   const isVolumeThresholdMet =
     volumeDiscountThreshold > 0 && currentVolume >= volumeDiscountThreshold && volumeDiscountPercentage > 0;
+
+  // Wholesale Kick-In Threshold & Calculation for Simple and Variable Products
+  const wholesaleKickInThreshold =
+    selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0
+      ? Number(selectedVariation.pointsThreshold)
+      : product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
+      ? Number(product.pointsThreshold)
+      : product.volumeDiscountThreshold !== undefined && Number(product.volumeDiscountThreshold) > 0
+      ? Number(product.volumeDiscountThreshold)
+      : product.pricingTiers && product.pricingTiers.length > 0
+      ? Number(product.pricingTiers[0].minQuantity)
+      : 10;
+
+  const ptsPerUnit =
+    Number(selectedVariation?.pointsPerUnit) ||
+    Number(product.pointsPerUnit) ||
+    1;
+
+  const currentEarnedPoints = Math.round(ptsPerUnit * quantity * 100) / 100;
+  const isPointsThresholdMet = currentEarnedPoints >= wholesaleKickInThreshold;
+
+  const wholesaleDiscountPct =
+    selectedVariation?.pointsDiscountPercentage !== undefined && Number(selectedVariation.pointsDiscountPercentage) > 0
+      ? Number(selectedVariation.pointsDiscountPercentage)
+      : product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
+      ? Number(product.pointsDiscountPercentage)
+      : product.volumeDiscountPercentage !== undefined && Number(product.volumeDiscountPercentage) > 0
+      ? Number(product.volumeDiscountPercentage)
+      : product.pricingTiers?.[0]?.discountPercentage || 10;
 
   // Active pricing tier calculation
   const activePricingTier = useMemo(() => {
@@ -141,6 +182,10 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
       cumulativeProductVolume: currentVolume,
       volumeDiscountThreshold,
       volumeDiscountPercentage,
+      pointsPerUnit: ptsPerUnit,
+      pointsThreshold: wholesaleKickInThreshold,
+      pointsDiscountPercentage: wholesaleDiscountPct,
+      accumulatedQualifyingPoints: currentEarnedPoints,
     });
   }, [
     product.price,
@@ -151,6 +196,10 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
     currentVolume,
     volumeDiscountThreshold,
     volumeDiscountPercentage,
+    ptsPerUnit,
+    wholesaleKickInThreshold,
+    wholesaleDiscountPct,
+    currentEarnedPoints,
   ]);
 
   const effectiveDiscountPercentage = pricingResult.discountPercentage;
@@ -208,6 +257,13 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   };
 
   const handleAddToCart = () => {
+    if (isVariable && !hasSelectedRequiredOptions) {
+      toast.error("Please select a product variation / option first.");
+      const el = document.getElementById("variation-spec-picker");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     if (!inStock) {
       toast.warning("This item or variation is currently out of stock.");
       return;
@@ -292,6 +348,13 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   };
 
   const handleBuyNow = () => {
+    if (isVariable && !hasSelectedRequiredOptions) {
+      toast.error("Please select a product variation / option first.");
+      const el = document.getElementById("variation-spec-picker");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     if (!inStock) {
       toast.warning("This item or variation is currently out of stock.");
       return;
@@ -584,41 +647,210 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
           </div>
 
           {/* Variable Product Specification Picker */}
-          {isVariable && product.attributes && product.attributes.length > 0 && (
-            <div className="p-5 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4">
-              <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                Select Chemical Specifications
-              </h4>
-              <div className="space-y-3.5">
-                {product.attributes.map((attr) => (
-                  <div key={attr.id} className="space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700">{attr.name}:</span>
-                      <span className="font-extrabold text-orange-600">
-                        {selectedAttributes[attr.name] || "None selected"}
-                      </span>
+          {isVariable && (
+            <div id="variation-spec-picker" className="p-5 rounded-3xl bg-slate-50 border border-slate-200/90 space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Layers size={14} className="text-orange-600" />
+                  Select Product Variation
+                </h4>
+                {!hasSelectedRequiredOptions ? (
+                  <span className="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                    Required Selection
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <Check size={11} /> Option Selected
+                  </span>
+                )}
+              </div>
+
+              {/* Attributes based selection */}
+              {product.attributes && product.attributes.length > 0 && (
+                <div className="space-y-3.5">
+                  {product.attributes.map((attr) => (
+                    <div key={attr.id} className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-700">{attr.name}:</span>
+                        <span className="font-extrabold text-orange-600">
+                          {selectedAttributes[attr.name] || "Please select an option"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {attr.values.map((val) => {
+                          const isSelected = selectedAttributes[attr.name] === val;
+                          return (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => handleAttributeSelect(attr.name, val)}
+                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+                                isSelected
+                                  ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20 scale-102"
+                                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {attr.values.map((val) => {
-                        const isSelected = selectedAttributes[attr.name] === val;
-                        return (
-                          <button
-                            key={val}
-                            type="button"
-                            onClick={() => handleAttributeSelect(attr.name, val)}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
-                              isSelected
-                                ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20 scale-102"
-                                : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
-                            }`}
-                          >
-                            {val}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Direct Variations buttons if no attributes */}
+              {(!product.attributes || product.attributes.length === 0) && product.variations && product.variations.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-700 block">Available Variations:</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {product.variations.map((v) => {
+                      const isSelected = (selectedVariation && selectedVariation.id === v.id) || selectedVariationId === v.id;
+                      const label = v.name || Object.values(v.attributes || {}).join(" / ") || `Variation ${v.id.slice(0, 6)}`;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariationId(v.id);
+                            if (v.attributes) setSelectedAttributes(v.attributes);
+                            if (v.imageUrl) setActiveImage(v.imageUrl);
+                          }}
+                          className={`p-3 rounded-xl text-xs text-left font-bold transition-all border flex items-center justify-between ${
+                            isSelected
+                              ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20"
+                              : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <div>
+                            <span className="block font-extrabold">{label}</span>
+                            <span className={`text-[11px] ${isSelected ? "text-orange-100" : "text-slate-500"}`}>
+                              {formatCurrency("NGN", v.price)}
+                              {v.stockQuantity ? ` • ${v.stockQuantity} in stock` : ""}
+                            </span>
+                          </div>
+                          {isSelected && <Check size={16} className="shrink-0" />}
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
+                </div>
+              )}
+
+              {!hasSelectedRequiredOptions && (
+                <p className="text-xs text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
+                  Please select your preferred specification / variation above to proceed with Add to Cart or instant Buy Now.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Dedicated Wholesale Points & Commercial Tier Qualification Card (Particularly for Non-Variable Products) */}
+          {!isVariable && (
+            <div className="p-5 rounded-3xl bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-amber-500/10 border-2 border-amber-400/60 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="p-2 rounded-xl bg-amber-500 text-white shadow-sm">
+                    <Sparkles size={16} />
+                  </span>
+                  <div>
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                      Commercial Wholesale Points Program
+                    </h4>
+                    <p className="text-[11px] font-semibold text-slate-600">
+                      Earn reward points on every unit toward direct wholesale pricing
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-black text-amber-900 bg-amber-200/80 px-3 py-1 rounded-full border border-amber-300">
+                  Starts at {wholesaleKickInThreshold} Points
+                </span>
+              </div>
+
+              {/* Explanatory callout: at what point wholesale points start to kick in */}
+              <div className="bg-white/90 backdrop-blur-xs p-3.5 rounded-2xl border border-amber-200/80 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-700">
+                    Wholesale points start to calculate at:{" "}
+                    <strong className="text-amber-900 font-extrabold">
+                      {wholesaleKickInThreshold} points
+                    </strong>{" "}
+                    ({ptsPerUnit} pt{ptsPerUnit > 1 ? "s" : ""} per {product.unit || "unit"})
+                  </span>
+                  <span className="font-extrabold text-orange-600 text-xs">
+                    Current Order: {currentEarnedPoints} points ({quantity} {product.unit || "units"})
+                  </span>
+                </div>
+
+                {/* Live Progress Bar to Wholesale Kick-in Threshold */}
+                <div className="space-y-1">
+                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-500 rounded-full ${
+                        isPointsThresholdMet
+                          ? "bg-gradient-to-r from-emerald-500 to-teal-500"
+                          : "bg-gradient-to-r from-amber-500 to-orange-500"
+                      }`}
+                      style={{
+                        width: `${Math.min(100, Math.round((currentEarnedPoints / wholesaleKickInThreshold) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[11px] font-bold text-slate-500 pt-0.5">
+                    <span>0 pts</span>
+                    <span className="text-amber-800">
+                      {isPointsThresholdMet
+                        ? "Wholesale Tier Qualified!"
+                        : `${Math.max(0, Math.round((wholesaleKickInThreshold - currentEarnedPoints) * 10) / 10)} pts to qualify`}
+                    </span>
+                    <span>{wholesaleKickInThreshold} pts (Wholesale Kick-in)</span>
+                  </div>
+                </div>
+
+                {/* Qualification Notification */}
+                {isPointsThresholdMet ? (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs font-bold text-emerald-800">
+                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                    <span>
+                      Wholesale threshold met! You unlocked {wholesaleDiscountPct}% wholesale discount on this order.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 flex items-center justify-between">
+                    <span>
+                      Order <strong>{Math.ceil((wholesaleKickInThreshold - currentEarnedPoints) / ptsPerUnit)}</strong> more {product.unit || "units"} to reach the {wholesaleKickInThreshold}-point wholesale threshold!
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(Math.ceil(wholesaleKickInThreshold / ptsPerUnit))}
+                      className="ml-2 font-black text-orange-700 underline hover:text-orange-800 shrink-0"
+                    >
+                      Set to {Math.ceil(wholesaleKickInThreshold / ptsPerUnit)} units
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Wholesale Tier Ladder ("and so on and so forth like that") */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 block">
+                  Wholesale Points Tier Ladder
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
+                    <div className="font-bold">Tier 1: Kick-in ({wholesaleKickInThreshold} pts)</div>
+                    <div className="text-[11px] text-orange-600 font-black">{wholesaleDiscountPct}% Wholesale Discount</div>
+                  </div>
+                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold * 2.5 ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
+                    <div className="font-bold">Tier 2: Bulk ({(wholesaleKickInThreshold * 2.5).toFixed(0)} pts)</div>
+                    <div className="text-[11px] text-orange-600 font-black">+{Math.round(wholesaleDiscountPct * 1.25)}% Bulk Rebate</div>
+                  </div>
+                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold * 5 ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
+                    <div className="font-bold">Tier 3: Partner ({(wholesaleKickInThreshold * 5).toFixed(0)} pts)</div>
+                    <div className="text-[11px] text-orange-600 font-black">Contractor Distributor Rates</div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -789,7 +1021,11 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                   className="w-full h-12 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black rounded-xl shadow-lg shadow-orange-600/25 text-sm gap-2 transition-all cursor-pointer flex items-center justify-center"
                 >
                   <Zap size={18} className="fill-current" />
-                  <span>Buy Now • Pay Immediately ({formatCurrency("NGN", effectiveTotal)})</span>
+                  <span>
+                    {isVariable && !hasSelectedRequiredOptions
+                      ? "Select Option & Quantity to Buy Now"
+                      : `Buy Now • Pay Immediately (${formatCurrency("NGN", effectiveTotal)})`}
+                  </span>
                 </Button>
 
                 <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
@@ -800,7 +1036,11 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     className="flex-1 h-11 sm:h-12 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs sm:text-sm gap-2 transition-all cursor-pointer"
                   >
                     <ShoppingCart size={16} />
-                    {isAddingToCart ? "Adding to Cart..." : `Add ${quantity} to Cart`}
+                    {isAddingToCart
+                      ? "Adding to Cart..."
+                      : isVariable && !hasSelectedRequiredOptions
+                      ? "Select Option to Add to Cart"
+                      : `Add ${quantity} to Cart`}
                   </Button>
 
                   <a
