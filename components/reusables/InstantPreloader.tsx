@@ -14,7 +14,7 @@ function NavigationLoaderInner() {
   const [isLoading, setIsLoading] = useState(true);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [progress, setProgress] = useState(15);
-  const [statusText, setStatusText] = useState("Initializing OSVID Chemicals...");
+  const [statusText, setStatusText] = useState("Initializing OSVID LTD...");
   const [isNavigating, setIsNavigating] = useState(false);
 
   // 1. Deterministic, fast Initial Page Load Animation (completes in ~900ms max)
@@ -25,7 +25,7 @@ function NavigationLoaderInner() {
     // Fast, smooth step milestones
     const t1 = setTimeout(() => {
       setProgress(45);
-      setStatusText("Loading Chemical Catalog & Services...");
+      setStatusText("Loading Industrial Catalog & Services...");
     }, 200);
 
     const t2 = setTimeout(() => {
@@ -195,7 +195,7 @@ function NavigationLoaderInner() {
               <div style={{ position: "relative", width: "160px", height: "55px" }}>
                 <Image
                   src="/images/logo.webp"
-                  alt="OSVID Chemicals"
+                  alt="OSVID LTD"
                   fill
                   priority
                   style={{ objectFit: "contain" }}
@@ -236,7 +236,7 @@ function NavigationLoaderInner() {
                   textTransform: "uppercase",
                 }}
               >
-                OSVID CHEMICALS
+                OSVID LTD
               </div>
               <p
                 style={{

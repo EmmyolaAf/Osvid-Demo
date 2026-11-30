@@ -33,7 +33,7 @@ export default function Preloader({ minDuration = 2000 }: PreloaderProps) {
         if (next < 30) {
           setStatusText("Initializing Experience...");
         } else if (next < 65) {
-          setStatusText("Loading Chemical Solutions...");
+          setStatusText("Loading Industrial Solutions...");
         } else if (next < 90) {
           setStatusText("Preparing Quality Services...");
         } else {
@@ -179,7 +179,7 @@ export default function Preloader({ minDuration = 2000 }: PreloaderProps) {
               className="mt-8 text-center"
             >
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-white via-orange-100 to-amber-200">
-                OSVID CHEMICALS
+                OSVID LTD
               </h1>
               <p className="text-xs sm:text-sm text-gray-400 font-medium tracking-widest uppercase mt-1 h-5">
                 {statusText}

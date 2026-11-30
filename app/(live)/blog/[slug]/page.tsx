@@ -21,18 +21,18 @@ export async function generateMetadata({
 
   if (!result.success || !result.data) {
     return {
-      title: "Post Not Found | OSVID CHEMICALS LTD. Blog",
-      description: "Technical chemical formulations and surface engineering insights.",
+      title: "Post Not Found | OSVID LTD Blog",
+      description: "Technical industrial insights, materials, and surface engineering guides.",
     };
   }
 
   const post = result.data;
 
   return {
-    title: `${post.title} | OSVID CHEMICALS LTD. Blog`,
+    title: `${post.title} | OSVID LTD Blog`,
     description:
       post.excerpt ||
-      "Technical chemical insights, application standards, and industry recommendations.",
+      "Technical industrial insights, application standards, and engineering recommendations.",
     openGraph: {
       title: post.title,
       description: post.excerpt || "",

@@ -26,11 +26,11 @@ export default function ContactPageClient() {
       {/* Commercial RFQ Highlight Hero Banner */}
       <div className="bg-slate-900 text-white rounded-2xl p-5 sm:p-8 mb-8 sm:mb-12 shadow-md border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <div className="flex items-center gap-2 text-orange-400 font-bold text-xs uppercase tracking-wider">
-            <FileSpreadsheet className="w-4 h-4" /> B2B Commercial Procurement
+          <div className="flex items-center gap-2 text-osvid-lime font-bold text-xs uppercase tracking-wider">
+            <FileSpreadsheet className="w-4 h-4" /> B2B Industrial & Commercial Procurement
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Need Bulk Drums, Metric Tonnes, or Custom Formulations?
+            Need Bulk Orders, Industrial Supplies, or Custom Formulations?
           </h2>
           <p className="text-slate-300 text-sm leading-relaxed">
             Get instant proforma quotes with negotiated factory pricing, volume rebates, and dedicated freight to industrial locations nationwide.
@@ -39,7 +39,7 @@ export default function ContactPageClient() {
 
         <Button
           onClick={() => setIsQuoteModalOpen(true)}
-          className="bg-orange-600 hover:bg-orange-700 text-white font-semibold px-5 py-2.5 h-11 sm:h-12 rounded-xl text-xs sm:text-sm shrink-0 shadow-md shadow-orange-600/30 flex items-center gap-2 cursor-pointer transition-all"
+          className="bg-osvid-lime hover:bg-[#4d6d03] text-white font-semibold px-5 py-2.5 h-11 sm:h-12 rounded-xl text-xs sm:text-sm shrink-0 shadow-md shadow-osvid-lime/30 flex items-center gap-2 cursor-pointer transition-all"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>Request Wholesale RFQ Quote</span>
@@ -56,7 +56,7 @@ export default function ContactPageClient() {
               Send Us a Message
             </h2>
             <p className="text-slate-500 text-sm mt-1">
-              Have technical inquiries, product questions, or need guidance? Our chemical specialists are on standby.
+              Have technical inquiries, product questions, or need guidance? Our technical specialists are on standby.
             </p>
           </div>
 
@@ -67,7 +67,7 @@ export default function ContactPageClient() {
         <div className="flex flex-col gap-8 bg-slate-50/80 p-6 sm:p-8 rounded-2xl border border-slate-200">
           <div>
             <h3 className="text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-orange-600" /> Head Office & Blending Facility
+              <Building2 className="w-5 h-5 text-orange-600" /> Head Office & Industrial Facility
             </h3>
             <p className="text-gray-700 text-sm font-semibold">BADAGRY, LAGOS BRANCH</p>
             <p className="text-gray-600 text-xs sm:text-sm leading-relaxed mt-1">{companyData.address}</p>
@@ -108,7 +108,7 @@ export default function ContactPageClient() {
 
           <div className="pt-4 border-t border-slate-200 flex items-center gap-3 text-xs text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Licensed chemical manufacturer & authorized technical surface solutions provider.</span>
+            <span>Licensed industrial solutions, technical engineering & utility provider in Nigeria.</span>
           </div>
         </div>
       </div>

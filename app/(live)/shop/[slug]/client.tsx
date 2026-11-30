@@ -526,7 +526,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-900 text-xs font-black uppercase tracking-wider">
                 <Package size={13} className="text-orange-600" />
-                {product.category || "Industrial Chemicals"}
+                {product.category || "Industrial Supplies"}
               </span>
 
               {isVariable && (
@@ -858,10 +858,10 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
             <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-1.5">
               <div className="font-bold flex items-center gap-1.5">
                 <Layers size={14} className="text-blue-600" />
-                Grouped Chemical Package
+                Grouped Industrial Package
               </div>
               <p className="text-slate-600">
-                This is a bundled industrial formulation. Contact our technical team for custom container sizes or tailored blending.
+                This is a bundled industrial supply package. Contact our technical team for custom configurations or tailored batches.
               </p>
             </div>
           )}
@@ -1067,7 +1067,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     <p>{product.description}</p>
                   ) : (
                     <p>
-                      High-grade industrial formulation engineered by OSVID Chemicals. Designed for optimal performance, durability, and chemical compatibility in heavy-duty commercial and manufacturing environments.
+                      High-grade industrial supply engineered by OSVID LTD. Designed for optimal performance, durability, and reliability in heavy-duty commercial, utility, and manufacturing environments.
                     </p>
                   )}
                 </div>
@@ -1080,9 +1080,9 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                   </h4>
                   <ul className="text-xs text-slate-600 space-y-1 list-disc list-inside">
                     <li>Industrial surface treatment &amp; protection</li>
-                    <li>Commercial manufacturing processes</li>
+                    <li>Commercial utility &amp; manufacturing processes</li>
                     <li>Structural bonding, sealing &amp; coating</li>
-                    <li>High-performance construction applications</li>
+                    <li>High-performance engineering applications</li>
                   </ul>
                 </div>
 
@@ -1091,7 +1091,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     Storage &amp; Handling
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Store tightly sealed in original container in a dry, ventilated area between 15°C and 30°C. Protect from direct sunlight and freezing temperatures.
+                    Store tightly sealed in original packaging in a dry, ventilated area. Protect from direct moisture and extreme temperatures.
                   </p>
                 </div>
               </div>
@@ -1101,7 +1101,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
           {activeTab === "specs" && (
             <div className="space-y-6 max-w-4xl">
               <h3 className="text-lg font-black text-slate-900 mb-2">
-                Chemical &amp; Technical Specifications
+                Technical &amp; Material Specifications
               </h3>
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 <table className="w-full text-xs text-left">
@@ -1112,11 +1112,11 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     </tr>
                     <tr>
                       <td className="px-5 py-3 font-bold text-slate-900">Category</td>
-                      <td className="px-5 py-3 text-slate-700">{product.category || "Industrial Formulation"}</td>
+                      <td className="px-5 py-3 text-slate-700">{product.category || "Industrial Supplies"}</td>
                     </tr>
                     <tr className="bg-slate-50/70">
                       <td className="px-5 py-3 font-bold text-slate-900">Standard Packaging Unit</td>
-                      <td className="px-5 py-3 text-slate-700">{product.unit || "Kilograms (kg)"}</td>
+                      <td className="px-5 py-3 text-slate-700">{product.unit || "Units / kg"}</td>
                     </tr>
                     <tr>
                       <td className="px-5 py-3 font-bold text-slate-900">SKU Reference</td>
@@ -1124,10 +1124,10 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     </tr>
                     <tr className="bg-slate-50/70">
                       <td className="px-5 py-3 font-bold text-slate-900">Shelf Life</td>
-                      <td className="px-5 py-3 text-slate-700">18–24 months in unopened factory containers</td>
+                      <td className="px-5 py-3 text-slate-700">18–24 months in unopened factory packaging</td>
                     </tr>
                     <tr>
-                      <td className="px-5 py-3 font-bold text-slate-900">Safety Data Sheet (MSDS)</td>
+                      <td className="px-5 py-3 font-bold text-slate-900">Technical Data Sheet (TDS/MSDS)</td>
                       <td className="px-5 py-3 text-slate-700">Available upon request via technical support desk</td>
                     </tr>
                   </tbody>
@@ -1142,7 +1142,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                 Wholesale &amp; Contract Bulk Pricing
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                OSVID Chemicals provides verified volume purchasing tiers for manufacturers, project contractors, and regional distributors. Tier discounts calculate automatically at checkout:
+                OSVID LTD provides verified volume purchasing tiers for manufacturers, project contractors, and regional distributors. Tier discounts calculate automatically at checkout:
               </p>
 
               {activeTiers && activeTiers.length > 0 ? (

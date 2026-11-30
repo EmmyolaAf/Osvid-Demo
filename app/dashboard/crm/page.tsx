@@ -384,7 +384,7 @@ export default function AdminCrmPage() {
       await logCrmEmailInDb({
         recipientEmail: selectedQuoteForPricing.email,
         recipientName: selectedQuoteForPricing.customerName,
-        subject: `Official Quotation ${selectedQuoteForPricing.quoteNumber} - OSVID Chemicals`,
+        subject: `Official Quotation ${selectedQuoteForPricing.quoteNumber} - OSVID LTD`,
         type: "quote",
         status: "sent",
         sentBy: user?.email || "Admin",
@@ -493,9 +493,9 @@ export default function AdminCrmPage() {
     setSelectedContactForDetail(null);
     setDirectRecipientEmail(contact.email);
     setDirectRecipientName(contact.name);
-    setDirectSubject(`Re: ${contact.subject || "Your Inquiry to OSVID Chemical Company"}`);
+    setDirectSubject(`Re: ${contact.subject || "Your Inquiry to OSVID LTD"}`);
     setDirectMessage(
-      `Dear ${contact.name},\n\nThank you for contacting OSVID Chemical Company regarding:\n"${contact.message}"\n\n`
+      `Dear ${contact.name},\n\nThank you for contacting OSVID LTD regarding:\n"${contact.message}"\n\n`
     );
     setActiveTab("emails");
   };
@@ -609,10 +609,10 @@ export default function AdminCrmPage() {
       setBroadcastCtaText("View Available Inventory");
       setBroadcastCtaUrl("https://osvid.com.ng/shop");
     } else if (type === "discount") {
-      setBroadcastSubject("Wholesale Bulletin: Exclusive Volume Discounts on Bulk Chemical Orders");
+      setBroadcastSubject("Wholesale Bulletin: Exclusive Volume Discounts on Bulk Industrial Orders");
       setBroadcastContent(
         `<p>Dear Partner,</p>
-<p>For this month only, OSVID Chemical Company is introducing tier-based wholesale rebates across all industrial solvent and formulation supplies.</p>
+<p>For this month only, OSVID LTD is introducing tier-based wholesale rebates across all industrial supplies and materials.</p>
 <p>Enjoy up to <strong>15% volume discounts</strong> on multi-drum orders, with negotiated express freight available to industrial estates across Nigeria.</p>
 <p>Submit an RFQ or contact your designated account representative for a custom quotation.</p>`
       );
@@ -2117,7 +2117,7 @@ export default function AdminCrmPage() {
                     onClick={() => {
                       setDirectRecipientEmail(selectedQuoteForDetail.email);
                       setDirectRecipientName(selectedQuoteForDetail.customerName);
-                      setDirectSubject(`Regarding Quote Request ${selectedQuoteForDetail.quoteNumber} - OSVID Chemicals`);
+                      setDirectSubject(`Regarding Quote Request ${selectedQuoteForDetail.quoteNumber} - OSVID LTD`);
                       setActiveTab("emails");
                       setSelectedQuoteForDetail(null);
                     }}

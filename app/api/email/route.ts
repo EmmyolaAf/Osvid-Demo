@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     // 5. Send email via Resend
     const response = await resend.emails.send({
-      from: `Osvid Chemicals Ltd. <${fromEmail}>`,
+      from: `OSVID LTD <${fromEmail}>`,
       to: cleanTo,
       subject: cleanSubject,
       html,

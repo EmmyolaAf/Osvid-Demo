@@ -116,61 +116,13 @@ export default function Header() {
 
   return (
     <>
-      {/* Complete Sticky Header (Top Bar + Main Navigation) */}
+      {/* Main Navigation Header */}
       <header className="sticky top-0 left-0 w-full z-50 transition-all duration-300">
-        {/* Top Bar */}
-        <div className={`bg-osvid-lime text-gray-100 transition-all duration-200 ${isScrolled ? "py-1 text-[11px]" : "py-1.5 sm:py-2 text-xs"} w-full`}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {Object.entries(companyData.socialMedia).map(
-                ([platform, username]) => {
-                  const socialLink = getSocialMediaLink(platform, username);
-                  const IconComponent = SocialIconMap[platform.toLowerCase()];
-
-                  if (!socialLink || !IconComponent) return null;
-
-                  return (
-                    <Link
-                      key={platform}
-                      href={socialLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${platform} page`}
-                      className="p-1 rounded-full hover:bg-orange-700/30 transition-colors"
-                    >
-                      <IconComponent size={15} className="text-orange-300" />
-                    </Link>
-                  );
-                }
-              )}
-            </div>
-
-            <div className="hidden text-sm lg:flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <MapPin size={15} className="text-osvid-blue shrink-0" />
-                <span className="text-xs line-clamp-1 text-orange-50 hover:text-orange-200 transition-colors">
-                  {companyData.address}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <PhoneCall size={15} className="text-osvid-blue shrink-0" />
-                <Link
-                  href={`tel:${companyData.phone}`}
-                  className="text-xs text-orange-50 hover:text-orange-200 transition-colors"
-                >
-                  {formatUniversalPhoneNumber(companyData.phone)}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Main Navigation Bar */}
         <div
           className={`w-full transition-all duration-300 ${
             isScrolled
               ? "bg-white/95 backdrop-blur-md shadow-md border-b border-slate-200/90 py-1.5 sm:py-2"
-              : "bg-white border-b border-slate-100 py-2 sm:py-2.5"
+              : "bg-white border-b border-slate-100 py-2.5 sm:py-3"
           }`}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -242,7 +194,7 @@ export default function Header() {
                 type="button"
                 onClick={() => setIsQuoteModalOpen(true)}
                 size="sm"
-                className="h-9 px-4 rounded-lg text-xs sm:text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white shadow-sm cursor-pointer transition-colors"
+                className="h-9 px-4 rounded-lg text-xs sm:text-sm font-semibold bg-osvid-lime hover:bg-[#4d6d03] text-white shadow-sm cursor-pointer transition-colors"
               >
                 Get a Quote
               </Button>
@@ -450,7 +402,7 @@ export default function Header() {
                         closeMenu();
                         setIsQuoteModalOpen(true);
                       }}
-                      className="w-full h-10 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors"
+                      className="w-full h-10 rounded-lg bg-osvid-lime hover:bg-[#4d6d03] text-white font-semibold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors"
                     >
                       Get a Quote
                     </Button>

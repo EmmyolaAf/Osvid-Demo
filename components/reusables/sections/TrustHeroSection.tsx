@@ -25,7 +25,7 @@ export default function TrustHeroSection() {
           Your Infallible Partner in Quality & Progress
         </h1>
         <p className="text-lg sm:text-xl md:text-2xl mb-10 opacity-0 animate-fade-in delay-200">
-          At OSVID Chemicals, we deliver premium solutions built on trust,
+          At OSVID LTD, we deliver premium industrial and utility solutions built on trust,
           consistency, and results. Experience the difference of unparalleled
           quality.
         </p>
@@ -40,7 +40,7 @@ export default function TrustHeroSection() {
           <Button
             asChild
             variant="outline"
-            className="border-2 border-white text-white bg-transparent hover:bg-white hover:text-osvid-blue text-lg px-8 py-6 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
+            className="border-2 border-osvid-lime text-white bg-osvid-lime/20 hover:bg-osvid-lime hover:border-osvid-lime hover:text-white text-lg px-8 py-6 rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
           >
             <Link href="/contact?inquiry=general-quote">Get a Free Quote</Link>
           </Button>

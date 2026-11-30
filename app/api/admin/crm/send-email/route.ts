@@ -32,9 +32,9 @@ function wrapInOsvidBrandedTemplate(title: string, bodyContent: string): string 
   <div style="max-width: 600px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
     
     <!-- Header -->
-    <div style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 32px 30px; text-align: center; border-bottom: 3px solid #ea580c;">
-      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">OSVID CHEMICALS</h1>
-      <p style="color: #fdba74; margin: 6px 0 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;">Industrial & Construction Formulations</p>
+    <div style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 32px 30px; text-align: center; border-bottom: 3px solid #5b8004;">
+      <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">OSVID LTD</h1>
+      <p style="color: #a3e635; margin: 6px 0 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;">Industrial Supplies & Utility Solutions</p>
     </div>
 
     <!-- Main Content -->
@@ -44,10 +44,10 @@ function wrapInOsvidBrandedTemplate(title: string, bodyContent: string): string 
 
     <!-- Footer -->
     <div style="background-color: #f1f5f9; padding: 24px 30px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
-      <p style="margin: 0 0 8px 0; font-weight: 600; color: #475569;">OSVID Chemical Formulation & Technical Services</p>
+      <p style="margin: 0 0 8px 0; font-weight: 600; color: #475569;">OSVID LTD - Industrial & Utility Solutions</p>
       <p style="margin: 0 0 8px 0;">Official Commercial & Technical Communications</p>
       <p style="margin: 0; font-size: 11px; color: #94a3b8;">
-        This email was sent by OSVID Chemical Company. If you have questions, please reach our technical sales desk at info@osvidcompany.com.
+        This email was sent by OSVID LTD. If you have questions, please reach our technical sales desk at info@osvidcompany.com.
       </p>
     </div>
 
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
           <h2 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 12px 0 4px 0;">
             Quotation Ref: ${q.quoteNumber || "RFQ-CONFIRMATION"}
           </h2>
-          <p style="color: #64748b; margin: 0; font-size: 13px;">Dear ${recipientName || "Valued Client"}, thank you for your request. Below is our formal commercial pricing for your requested chemical specifications.</p>
+          <p style="color: #64748b; margin: 0; font-size: 13px;">Dear ${recipientName || "Valued Client"}, thank you for your request. Below is our formal commercial pricing for your requested specifications.</p>
         </div>
 
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px;">
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
       const finalHtml = wrapInOsvidBrandedTemplate(subject, quoteHtmlContent);
 
       const sendResult = await resend.emails.send({
-        from: `OSVID Chemicals <${fromEmail}>`,
+        from: `OSVID LTD <${fromEmail}>`,
         to: [to],
         subject,
         html: finalHtml,
@@ -190,7 +190,7 @@ export async function POST(req: NextRequest) {
       const finalHtml = wrapInOsvidBrandedTemplate(subject, bodyHtml);
 
       const sendResult = await resend.emails.send({
-        from: `OSVID Chemicals <${fromEmail}>`,
+        from: `OSVID LTD <${fromEmail}>`,
         to: [to],
         subject,
         html: finalHtml,
@@ -258,7 +258,7 @@ export async function POST(req: NextRequest) {
       for (const recipient of uniqueRecipients) {
         try {
           await resend.emails.send({
-            from: `OSVID Chemicals <${fromEmail}>`,
+            from: `OSVID LTD <${fromEmail}>`,
             to: [recipient],
             subject,
             html: finalHtml,

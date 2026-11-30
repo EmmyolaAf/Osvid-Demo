@@ -44,11 +44,11 @@ export default function Footer() {
           {/* About Us */}
           <div className="text-white">
             <h2 className="text-xl md:text-2xl font-bold mb-4 text-osvid-cream">
-              Osvid Chemicals Ltd.
+              OSVID Ltd.
             </h2>
             <p className="text-sm md:text-base leading-relaxed">
               {companyData.description ||
-                "Leading innovation in chemical solutions across industries. Quality, safety, and sustainability at our core."}
+                "Leading innovation in industrial, commercial, and utility solutions across industries. Quality, safety, and reliability at our core."}
             </p>
           </div>
 

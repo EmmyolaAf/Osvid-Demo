@@ -37,7 +37,7 @@ const ContactInfoItem = ({
     whileHover={{ x: 5 }}
     transition={{ type: "spring", stiffness: 300 }}
   >
-    <div className="size-12 md:size-14 shrink-0 bg-orange-600 rounded-full grid place-items-center hover:bg-orange-700 transition-colors">
+    <div className="size-12 md:size-14 shrink-0 bg-osvid-lime rounded-full grid place-items-center hover:bg-[#4d6d03] transition-colors">
       <Icon size={18} />
     </div>
     <div>
@@ -60,9 +60,9 @@ const ContactInfoItem = ({
 
 export default function CTASection({
   heading = "Need Expert Advice?",
-  subheading = "Choosing the right chemical product can be tricky, but we're here to help!",
+  subheading = "Selecting the right industrial product or utility solution can be tricky, but our technical specialists are here to help!",
   formTitle = "Contact our team",
-  formDescription = "We'll provide personalized recommendations based on your project.",
+  formDescription = "We will provide personalized recommendations based on your facility or project needs.",
 }: CTASectionProps) {
   const contactItems = [
     {

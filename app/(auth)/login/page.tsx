@@ -134,7 +134,7 @@ function LoginForm() {
         <Link href="/" className="inline-block mb-4 hover:opacity-90 transition-opacity">
           <Image
             src="/images/logo.webp"
-            alt="OSVID Chemicals"
+            alt="OSVID LTD"
             width={160}
             height={50}
             className="h-12 w-auto object-contain mx-auto"
@@ -143,7 +143,7 @@ function LoginForm() {
         </Link>
         <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Account Sign In</h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Access your chemical catalog, orders, and management tools
+          Access your orders, procurement quotes, and management tools
         </p>
       </div>
 

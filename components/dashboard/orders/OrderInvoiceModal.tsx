@@ -76,7 +76,7 @@ export default function OrderInvoiceModal({
           <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-6">
             <div>
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                {companyData.name || "OSVID CHEMICALS LTD"}
+                {companyData.name || "OSVID LTD"}
               </h1>
               <p className="text-slate-500 text-[11px] font-semibold mt-1">
                 Industrial Raw Materials, Ingredients &amp; Chemical Formulations

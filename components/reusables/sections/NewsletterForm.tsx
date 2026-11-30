@@ -27,7 +27,7 @@ export default function NewsletterSection() {
         setStatus("success");
         setMessage(
           res.isNew
-            ? "Thank you for subscribing to OSVID Chemical updates!"
+            ? "Thank you for subscribing to OSVID industrial & utility updates!"
             : "Welcome back! Your subscription is already active."
         );
         setEmail("");
@@ -48,7 +48,7 @@ export default function NewsletterSection() {
         Newsletter
       </h2>
       <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-        Subscribe to get industrial chemical product updates, price bulletins, and exclusive wholesale offers.
+        Subscribe to get industrial product updates, price bulletins, and exclusive wholesale offers.
       </p>
       <form
         onSubmit={handleSubscribe}
@@ -61,12 +61,12 @@ export default function NewsletterSection() {
           placeholder="Enter corporate or personal email"
           required
           disabled={status === "loading"}
-          className="w-full min-w-0 border-b border-white/30 bg-transparent text-white placeholder:text-gray-300 py-2 outline-none focus:border-osvid-orange transition duration-200 text-xs sm:text-sm disabled:opacity-50"
+          className="w-full min-w-0 border-b border-white/30 bg-transparent text-white placeholder:text-gray-300 py-2 outline-none focus:border-osvid-lime transition duration-200 text-xs sm:text-sm disabled:opacity-50"
         />
         <Button
           type="submit"
           disabled={status === "loading"}
-          className="w-full min-h-[42px] h-10 sm:h-11 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-osvid-orange hover:bg-orange-600 text-white transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md whitespace-normal break-words text-center"
+          className="w-full min-h-[42px] h-10 sm:h-11 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-osvid-lime hover:bg-[#4d6d03] text-white transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-md whitespace-normal break-words text-center"
         >
           {status === "loading" ? (
             <>

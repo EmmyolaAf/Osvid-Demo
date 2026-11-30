@@ -193,8 +193,8 @@ export default function AccountPage() {
                   <ShoppingBag size={20} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">My Chemical Orders</h3>
-                  <p className="text-xs text-slate-500">Track shipments & view receipts</p>
+                  <h3 className="font-bold text-slate-900 text-sm">My Orders</h3>
+                  <p className="text-xs text-slate-500">Track shipments &amp; view receipts</p>
                 </div>
               </div>
               <ChevronRight className="text-slate-400 group-hover:text-orange-600 transition-colors w-4 h-4" />
@@ -209,8 +209,8 @@ export default function AccountPage() {
                   <Package size={20} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">Explore Chemical Store</h3>
-                  <p className="text-xs text-slate-500">Browse verified raw materials</p>
+                  <h3 className="font-bold text-slate-900 text-sm">Explore Industrial Store</h3>
+                  <p className="text-xs text-slate-500">Browse verified materials &amp; supplies</p>
                 </div>
               </div>
               <ChevronRight className="text-slate-400 group-hover:text-emerald-600 transition-colors w-4 h-4" />

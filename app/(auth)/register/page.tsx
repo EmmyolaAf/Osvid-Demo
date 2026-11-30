@@ -61,7 +61,7 @@ export default function RegisterPage() {
         <Link href="/" className="inline-block mb-4 hover:opacity-90 transition-opacity">
           <Image
             src="/images/logo.webp"
-            alt="OSVID Chemicals"
+            alt="OSVID LTD"
             width={160}
             height={50}
             className="h-12 w-auto object-contain mx-auto"
@@ -70,7 +70,7 @@ export default function RegisterPage() {
         </Link>
         <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Create OSVID Account</h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Join OSVID for chemical purchases, tracking &amp; custom quotes
+          Join OSVID for order placement, logistics tracking &amp; custom commercial quotes
         </p>
       </div>
 

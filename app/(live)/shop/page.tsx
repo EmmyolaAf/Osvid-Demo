@@ -98,8 +98,8 @@ export default async function ProductsPage({
   return (
     <main>
       <PageHeader
-        title="Chemical Catalog & Shop"
-        description="Browse our high-performance industrial chemicals, adhesives, and surface solutions."
+        title="Industrial Supplies & Store"
+        description="Browse our high-performance industrial supplies, utility systems, materials, and surface solutions."
         breadcrumbs={[
           {
             label: "Home",

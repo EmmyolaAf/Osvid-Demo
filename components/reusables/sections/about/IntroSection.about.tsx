@@ -47,8 +47,8 @@ export default function IntroSectionAbout() {
               </p>
               <p className="text-lg text-gray-700 leading-relaxed">
                 Our passion lies in delivering consistent quality, innovation,
-                and customer satisfaction through a wide range of chemical
-                products and finishing services.
+                and customer satisfaction through a wide range of industrial,
+                utility, and surface engineering solutions.
               </p>
             </div>
 
@@ -67,9 +67,9 @@ export default function IntroSectionAbout() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="border-osvid-blue text-osvid-blue hover:bg-osvid-blue/5 transition-all duration-300 hover:shadow-lg hover:-translate-y-1"
+                className="border-osvid-lime text-osvid-lime hover:bg-osvid-lime/10 transition-all duration-300 hover:shadow-lg hover:-translate-y-1"
               >
-                <Link href="/products">Our Products</Link>
+                <Link href="/products">Our Catalog</Link>
               </Button>
             </div>
           </motion.div>

@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <Link href="/" className="flex items-center">
           <Image
             src="/images/logo.webp"
-            alt="OSVID Chemicals"
+            alt="OSVID LTD"
             width={140}
             height={42}
             className="h-9 w-auto object-contain"
@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Footer */}
       <footer className="py-6 text-center text-xs text-slate-500 font-medium">
-        &copy; {new Date().getFullYear()} OSVID Chemicals &amp; Allied Products Ltd. All rights reserved.
+        &copy; {new Date().getFullYear()} OSVID LTD. All rights reserved.
       </footer>
       <Toaster richColors position="top-right" />
     </div>

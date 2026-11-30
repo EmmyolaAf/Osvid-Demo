@@ -10,7 +10,7 @@ interface SpinningExperienceBadgeProps {
 }
 
 export default function SpinningExperienceBadge({
-  circularText = "OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • ",
+  circularText = "OSVID • YEARS OF INDUSTRIAL EXCELLENCE • ",
   centerNumber = "3+",
   centerLabel = "Years",
   className = "",
@@ -24,7 +24,7 @@ export default function SpinningExperienceBadge({
     ? trimmed.endsWith("•") || trimmed.endsWith("• ")
       ? trimmed + " "
       : trimmed + " • "
-    : "OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • ";
+    : "OSVID • YEARS OF INDUSTRIAL EXCELLENCE • ";
 
   return (
     <div

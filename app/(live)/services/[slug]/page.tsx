@@ -31,18 +31,18 @@ export async function generateMetadata({
 
   if (!result.success || !result.data) {
     return {
-      title: "Service Not Found | OSVID CHEMICALS LTD.",
-      description: "Industrial chemical and surface engineering solutions.",
+      title: "Service Not Found | OSVID LTD",
+      description: "Industrial supplies, application and utility solutions.",
     };
   }
 
   const service = result.data;
 
   return {
-    title: `${service.title} | OSVID CHEMICALS LTD. Services`,
+    title: `${service.title} | OSVID LTD Services`,
     description: service.description
       ? service.description.substring(0, 160).replace(/<[^>]*>?/gm, "") + "..."
-      : `Learn more about ${service.title} specialized chemical application services.`,
+      : `Learn more about ${service.title} specialized industrial and utility services.`,
     openGraph: {
       images: service.image ? [service.image] : [],
     },
@@ -132,7 +132,7 @@ export default async function ServiceDetailPage({
               </a>
             </div>
             <p className="text-slate-500 text-[11px] mt-3">
-              Our certified chemical technicians provide on-site inspection and quote evaluations.
+              Our certified technical specialists provide on-site inspection and quote evaluations.
             </p>
           </div>
         </aside>
@@ -152,7 +152,7 @@ export default async function ServiceDetailPage({
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/30" />
 
             <div className="relative z-10 text-center px-4 md:px-12 max-w-2xl">
-              <span className="inline-block px-3 py-1 rounded-full bg-orange-600/90 text-white text-xs font-bold uppercase tracking-wider mb-2">
+              <span className="inline-block px-3 py-1 rounded-full bg-osvid-lime text-white text-xs font-bold uppercase tracking-wider mb-2">
                 Technical Service
               </span>
               <h1 className="text-3xl md:text-5xl font-black text-white drop-shadow-md">
@@ -179,10 +179,10 @@ export default async function ServiceDetailPage({
                 Quality Assurance & Delivery Standards
               </h2>
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                Every technical application executed by OSVID CHEMICALS LTD. adheres to strict ASTM chemical formulation guidelines, surface preparation standards, and humidity-controlled curing schedules.
+                Every technical application executed by OSVID LTD adheres to strict industrial quality standards, surface preparation criteria, and controlled curing schedules.
               </p>
               <ul className="list-disc list-inside text-xs sm:text-sm text-slate-700 space-y-1.5 pl-1 font-medium">
-                <li>Factory-grade pure epoxy and chemical resins</li>
+                <li>Factory-grade pure epoxy, polymers, and industrial coatings</li>
                 <li>Certified technical application engineers</li>
                 <li>Durability and adhesion warranty on all completed projects</li>
                 <li>Fast turnaround with minimal operational downtime</li>
@@ -225,7 +225,7 @@ export default async function ServiceDetailPage({
               Other Industrial Services
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Explore our complementary surface treatments and chemical manufacturing capabilities.
+              Explore our complementary surface treatments and industrial utility engineering capabilities.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -241,8 +241,8 @@ export default async function ServiceDetailPage({
       )}
 
       <CTASection
-        heading="Ready for Your Chemical Application Project?"
-        subheading="Consult with our senior technical chemical engineers today for tailored specifications and quotes."
+        heading="Ready for Your Industrial or Utility Project?"
+        subheading="Consult with our senior technical engineers today for tailored specifications and quotes."
       />
     </main>
   );

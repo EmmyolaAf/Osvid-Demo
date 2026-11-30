@@ -22,7 +22,7 @@ export default async function AboutPage() {
       {/* HERO SECTION - Uses PageHeader */}
       <PageHeader
         title="About Us"
-        description="Build stronger with OSVID Chemicals Ltd."
+        description="Build stronger and operate with confidence with OSVID LTD."
         breadcrumbs={[
           {
             label: "Home",
@@ -53,7 +53,7 @@ export default async function AboutPage() {
             <MissionVisionCard
               icon="💡" // Lightbulb icon
               title="Our Vision"
-              content="To be Nigeria's most trusted and innovative solution provider, recognized for excellence in construction chemicals, customer value, and sustainable progress."
+              content="To be Nigeria's most trusted and innovative solution provider, recognized for excellence in industrial supplies, commercial utility solutions, customer value, and sustainable progress."
               delay={100} // Overall card animation delay
             />
 
@@ -61,7 +61,7 @@ export default async function AboutPage() {
             <MissionVisionCard
               icon="🎯" // Target/Dartboard icon
               title="Our Mission"
-              content="To deliver world-class, reliable chemical solutions that empower builders and businesses to create stronger, safer, and longer-lasting structures, every time."
+              content="To deliver world-class, reliable industrial and utility solutions that empower builders, industries, and businesses to create stronger, safer, and longer-lasting operations, every time."
               delay={200} // Overall card animation delay
             />
           </div>
@@ -171,8 +171,8 @@ export default async function AboutPage() {
 
       {/* CTA Section */}
       <CTASection
-        heading="Partner with OSVID Chemicals Today"
-        subheading="Get reliable, tested, and professional-grade chemical and finishing solutions from a company built on integrity, innovation, and excellence."
+        heading="Partner with OSVID LTD Today"
+        subheading="Get reliable, tested, and professional-grade industrial supplies, surface engineering, and utility solutions from a company built on integrity, innovation, and excellence."
       />
     </main>
   );

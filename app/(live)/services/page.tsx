@@ -20,7 +20,7 @@ export default async function ServicesPage() {
           <div className="max-w-md mx-auto bg-red-50 border border-red-200 rounded-2xl p-8 text-center shadow-sm">
             <AlertCircle className="w-10 h-10 text-red-600 mx-auto mb-3" />
             <h2 className="text-base font-bold text-red-900 mb-1">
-              Unable to Load Chemical Services
+              Unable to Load Industrial Services
             </h2>
             <p className="text-xs text-red-700 mb-4">{result.error}</p>
             <Link href="/services">
@@ -36,8 +36,8 @@ export default async function ServicesPage() {
 
       {/* CTA Section */}
       <CTASection
-        heading="Ready to Enhance Your Surfaces?"
-        subheading="Whether it's for a commercial project or industrial facility, our chemical engineers are ready to deliver precision results."
+        heading="Ready to Enhance Your Facilities &amp; Surfaces?"
+        subheading="Whether it's for a commercial project or industrial facility, our engineering specialists are ready to deliver precision results."
       />
     </main>
   );

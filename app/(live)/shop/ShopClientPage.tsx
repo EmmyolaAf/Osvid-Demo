@@ -427,9 +427,9 @@ export default function ShopClientPage({
               {/* Sidebar Header */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <SlidersHorizontal size={16} className="text-orange-600" />
+                  <SlidersHorizontal size={16} className="text-osvid-lime" />
                   <h3 className="font-extrabold text-slate-900 text-sm tracking-tight">
-                    Filter Chemicals
+                    Filter Products
                   </h3>
                 </div>
                 {hasActiveFilters && (
@@ -455,7 +455,7 @@ export default function ShopClientPage({
                   />
                   <Input
                     type="text"
-                    placeholder="Search chemical name or code..."
+                    placeholder="Search product name or code..."
                     className="pl-9 pr-8 h-10 rounded-xl text-xs bg-slate-50/70 border-slate-200 focus-visible:ring-orange-500"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -559,17 +559,17 @@ export default function ShopClientPage({
               </div>
 
               {/* Wholesale Value Callout */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 border border-orange-200/80 space-y-2 text-xs">
-                <div className="flex items-center gap-1.5 text-orange-950 font-black uppercase tracking-wider text-[11px]">
-                  <Tag size={13} className="text-orange-600" />
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-lime-50 to-emerald-50 border border-lime-200/80 space-y-2 text-xs">
+                <div className="flex items-center gap-1.5 text-lime-950 font-black uppercase tracking-wider text-[11px]">
+                  <Tag size={13} className="text-osvid-lime" />
                   <span>Wholesale Discount</span>
                 </div>
                 <p className="text-slate-600 leading-relaxed text-[11px]">
-                  Automatic volume discount tiers apply when purchasing 5+ or 10+ units of industrial chemical formulations.
+                  Automatic volume discount tiers apply when purchasing 5+ or 10+ units of industrial supplies.
                 </p>
-                <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-orange-700">
+                <div className="pt-1 flex items-center gap-1 text-[11px] font-bold text-lime-800">
                   <ShieldCheck size={13} />
-                  <span>Standard Lab Formulations</span>
+                  <span>Verified Industrial Supplies</span>
                 </div>
               </div>
             </div>
@@ -677,15 +677,15 @@ export default function ShopClientPage({
                 </div>
                 <div className="max-w-md mx-auto space-y-1">
                   <h3 className="text-lg font-extrabold text-slate-900">
-                    No Matching Chemical Products Found
+                    No Matching Products Found
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500">
-                    We couldn&apos;t find any formulations matching your active filters. Try adjusting your search keyword or clearing filters.
+                    We couldn&apos;t find any products matching your active filters. Try adjusting your search keyword or clearing filters.
                   </p>
                 </div>
                 <Button
                   onClick={handleClearFilters}
-                  className="bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl h-10 px-6 gap-2"
+                  className="bg-osvid-lime hover:bg-[#4d6d03] text-white font-bold text-xs rounded-xl h-10 px-6 gap-2"
                 >
                   <FilterX size={14} />
                   Reset Catalog Filters

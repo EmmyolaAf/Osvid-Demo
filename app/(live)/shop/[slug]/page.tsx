@@ -15,17 +15,17 @@ export async function generateMetadata({
 
   if (!result.success || !result.data) {
     return {
-      title: "Product Catalog | OSVID Chemicals",
+      title: "Product Catalog | OSVID LTD",
     };
   }
 
   const product = result.data;
   const description = product.description
     ? product.description.replace(/<\/?[^>]+(>|$)/g, "").substring(0, 160)
-    : `High-grade ${product.name} industrial chemical formulation by OSVID Chemicals.`;
+    : `High-grade ${product.name} industrial supplies and utility solutions by OSVID LTD.`;
 
   return {
-    title: `${product.name} | OSVID Chemicals Ltd`,
+    title: `${product.name} | OSVID LTD`,
     description,
     openGraph: {
       title: product.name,

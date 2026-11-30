@@ -37,16 +37,16 @@ export async function generateMetadata({
 
   if (!category) {
     return {
-      title: "Product Category | OSVID CHEMICALS LTD.",
-      description: "Explore industrial chemical formulations from OSVID CHEMICALS LTD.",
+      title: "Product Category | OSVID LTD",
+      description: "Explore industrial supplies and utility solutions from OSVID LTD.",
     };
   }
 
   return {
-    title: `${category.title} | OSVID CHEMICALS LTD. Products`,
+    title: `${category.title} | OSVID LTD Products`,
     description: category.description
       ? category.description.substring(0, 160).replace(/<[^>]*>?/gm, "") + "..."
-      : `Explore products in the ${category.title} category from OSVID CHEMICALS LTD.`,
+      : `Explore products in the ${category.title} category from OSVID LTD.`,
     openGraph: {
       images: category.imageUrl ? [category.imageUrl] : [],
     },
@@ -178,7 +178,7 @@ export default async function ProductCategoryDetailPage({
               </a>
             </div>
             <p className="text-slate-500 text-[11px] mt-3">
-              Contact our laboratory engineers for custom formulation batches.
+              Contact our technical specialists for inquiries and custom specifications.
             </p>
           </div>
         </aside>
@@ -198,8 +198,8 @@ export default async function ProductCategoryDetailPage({
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/30" />
 
             <div className="relative z-10 text-center px-4 md:px-12 max-w-2xl">
-              <span className="inline-block px-3 py-1 rounded-full bg-orange-600/90 text-white text-xs font-bold uppercase tracking-wider mb-2">
-                Chemical Category
+              <span className="inline-block px-3 py-1 rounded-full bg-osvid-lime text-white text-xs font-bold uppercase tracking-wider mb-2">
+                Product Category
               </span>
               <h1 className="text-3xl md:text-5xl font-black text-white drop-shadow-md">
                 {categoryTitle}
@@ -220,7 +220,7 @@ export default async function ProductCategoryDetailPage({
                   Products in {categoryTitle}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {categoryProducts.length} formulated chemical products available
+                  {categoryProducts.length} industrial and utility products available
                 </p>
               </div>
 
@@ -228,7 +228,7 @@ export default async function ProductCategoryDetailPage({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl text-xs font-bold text-slate-700"
+                  className="rounded-xl text-xs font-bold text-slate-700 hover:text-osvid-lime hover:border-osvid-lime"
                 >
                   View All Products
                 </Button>
@@ -242,11 +242,11 @@ export default async function ProductCategoryDetailPage({
                   No products in this category yet
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto mb-6">
-                  Check out our general catalog or speak with a chemical specialist on WhatsApp.
+                  Check out our general catalog or speak with a technical specialist on WhatsApp.
                 </p>
                 <Link href="/shop">
-                  <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-semibold">
-                    Browse All Chemicals
+                  <Button className="bg-osvid-lime hover:bg-[#4d6d03] text-white rounded-xl text-xs font-semibold">
+                    Browse All Products
                   </Button>
                 </Link>
               </div>

@@ -1,30 +1,30 @@
 {
   "hero": {
-    "badge": "Industrial & Domestic Chemical Solutions",
+    "badge": "Industrial & Utility Solutions",
     "titlePrimary": "Engineered for Performance.",
-    "titleSecondary": "Trusted for Surface Excellence.",
-    "description": "OSVID Chemicals delivers high-grade specialty chemicals, car care solutions, and industrial formulations manufactured to the highest global safety and quality standards.",
-    "primaryButtonText": "Explore Chemical Catalog",
+    "titleSecondary": "Built for Reliability & Utility Excellence.",
+    "description": "OSVID delivers high-grade industrial supplies, engineering materials, facility utility products, and certified commercial formulations manufactured to the highest global safety and quality standards.",
+    "primaryButtonText": "Explore Industrial Catalog",
     "primaryButtonLink": "/shop",
-    "secondaryButtonText": "Speak with Chemical Specialist",
+    "secondaryButtonText": "Speak with Technical Specialist",
     "secondaryButtonLink": "/contact",
     "consultationButtonText": "Book Technical Consultation"
   },
   "announcement": {
     "enabled": true,
-    "text": "🚀 Free delivery on bulk chemical orders across Lagos & nationwide dispatch available!",
+    "text": "🚀 Free delivery on bulk industrial orders across Lagos & nationwide dispatch available!",
     "linkText": "Order Now",
     "linkUrl": "/shop"
   },
   "aboutSummary": {
-    "heading": "Leading the Chemical Formulation Industry",
-    "subheading": "Innovative Formulations for Industrial & Commercial Growth",
-    "description": "With years of research and production excellence, OSVID delivers reliable raw materials, surface cleaning agents, and precision specialty chemicals.",
-    "yearsOfExperience": "3+",
+    "heading": "Leading the Industrial & Utility Solutions Sector",
+    "subheading": "Versatile Solutions for Industrial, Commercial & Facility Growth",
+    "description": "With years of engineering, manufacturing, and supply excellence, OSVID delivers reliable raw materials, high-performance surface systems, and versatile utility solutions.",
+    "yearsOfExperience": "4+",
     "productsDelivered": "50,000+",
     "satisfactionRate": "99.8%",
-    "spinningBadgeText": "OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • ",
-    "spinningBadgeNumber": "3+",
+    "spinningBadgeText": "OSVID • YEARS OF INDUSTRIAL EXCELLENCE • ",
+    "spinningBadgeNumber": "4+",
     "spinningBadgeLabel": "Years"
   },
   "contactInfo": {
@@ -36,7 +36,7 @@
   },
   "elements": {
     "hero-badge": {
-      "text": "Industrial & Domestic Chemical Solutions",
+      "text": "Industrial & Utility Solutions",
       "textColor": "#fdba74",
       "backgroundColor": "rgba(255, 255, 255, 0.1)",
       "borderRadius": "9999px"
@@ -46,21 +46,21 @@
       "textColor": "#fb923c"
     },
     "hero-title-secondary": {
-      "text": "Trusted for Surface Excellence.",
+      "text": "Built for Reliability & Utility Excellence.",
       "textColor": "#ffffff"
     },
     "hero-description": {
-      "text": "OSVID Chemicals delivers high-grade specialty chemicals, car care solutions, and industrial formulations manufactured to the highest global safety and quality standards.",
+      "text": "OSVID delivers high-grade industrial supplies, engineering materials, facility utility products, and certified commercial formulations manufactured to the highest global safety and quality standards.",
       "textColor": "rgba(255, 255, 255, 0.9)"
     },
     "hero-primary-btn": {
-      "text": "Explore Chemical Catalog",
+      "text": "Explore Industrial Catalog",
       "textColor": "#ffffff",
       "backgroundColor": "#ea580c",
       "borderRadius": "8px"
     },
     "hero-secondary-btn": {
-      "text": "Speak with Chemical Specialist",
+      "text": "Speak with Technical Specialist",
       "textColor": "#ffffff",
       "backgroundColor": "rgba(255, 255, 255, 0.1)",
       "borderRadius": "8px"
@@ -69,6 +69,6 @@
       "text": "4+"
     }
   },
-  "lastUpdated": "2026-11-12T11:41:05.776Z",
-  "updatedBy": "Mr. David"
+  "lastUpdated": "2026-11-30T10:00:00.000Z",
+  "updatedBy": "Admin"
 }

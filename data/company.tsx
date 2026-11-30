@@ -11,7 +11,9 @@ export interface CompanyBranch {
 }
 
 const companyData = {
-  name: "OSVID Chemicals Ltd | Your Trusted Partner for Surface Excellence",
+  name: "OSVID LTD | Industrial & Utility Solutions",
+  brandName: "OSVID LTD",
+  tagline: "Your Trusted Partner for Industrial Supplies, Surface Excellence & Utility Solutions",
   address: "KM 41 Lagos-Badagry Expressway, Badagry, Lagos, Nigeria",
   phone: "08143959711",
   email: "info@osvidcompany.com",
@@ -25,15 +27,18 @@ const companyData = {
   },
   chatLink: "https://wa.me/2349121090303",
   description:
-    "Build stronger with OSVID Chemicals Ltd. Trusted experts in adhesives, sealants, surface finishing, epoxy flooring, and custom chemical solutions in Nigeria.",
+    "Build stronger and operate with confidence with OSVID LTD. Trusted leaders in industrial supplies, commercial utility solutions, surface engineering, adhesives, sealants, epoxy systems, and specialized manufacturing solutions in Nigeria.",
   keywords: [
-    "OSVID Chemicals",
-    "construction chemicals Nigeria",
-    "adhesives and sealants supplier",
+    "OSVID LTD",
+    "OSVID",
+    "industrial solutions Nigeria",
+    "utility solutions Nigeria",
+    "industrial supplies Nigeria",
+    "commercial adhesives and sealants",
     "surface finishing Nigeria",
     "epoxy flooring services",
-    "industrial solvents Nigeria",
-    "OEM adhesives Nigeria",
+    "industrial raw materials Nigeria",
+    "OEM manufacturing Nigeria",
   ],
   branches: [
     {
@@ -61,7 +66,7 @@ const companyData = {
     {
       id: "ojota-outlet",
       name: "OJOTA CHEMICAL MARKET, MINI OUTLET",
-      tag: "Chemical Market Mini Outlet & Pickup Hub",
+      tag: "Commercial Mini Outlet & Pickup Hub",
       address: "Shop 6 @ No. 3 Baale lane Off Agbadebo street chemical market, ojota, Lagos state.",
       city: "Ojota",
       state: "Lagos State",
@@ -72,7 +77,7 @@ const companyData = {
     {
       id: "anambra-outlet",
       name: "ANAMBRA OUTLET",
-      tag: "Regional Building Materials Outlet & Pickup Hub",
+      tag: "Regional Building Materials & Utility Outlet / Pickup Hub",
       address: "Shop U60 Building Materials international, Market, Ogidi/Onitsha, Anambra state.",
       city: "Ogidi / Onitsha",
       state: "Anambra State",
@@ -82,19 +87,19 @@ const companyData = {
     },
   ] as CompanyBranch[],
   openGraph: {
-    title: "OSVID Chemicals Ltd | Your Trusted Partner for Surface Excellence",
+    title: "OSVID LTD | Industrial & Utility Solutions",
     description:
-      "Premium adhesives, sealants, epoxy flooring, and chemical solutions crafted for Nigeria’s builders, manufacturers, and homeowners. OSVID: Progress You Can Trust.",
+      "Premium industrial supplies, surface engineering products, and utility solutions crafted for Nigeria's builders, contractors, and industries. Progress You Can Trust.",
     type: "website",
     locale: "en_NG",
-    url: "https://osvidcompany.vercel.app", // Replace with actual domain when live
-    siteName: "OSVID Chemicals Ltd",
+    url: "https://osvid.web.app",
+    siteName: "OSVID LTD",
     images: [
       {
-        url: "https://osvidcompany.vercel.app/images/team-1.webp", // Replace with your Open Graph image URL
+        url: "https://osvid.web.app/images/team-1.webp",
         width: 1200,
         height: 630,
-        alt: "OSVID Chemicals Ltd Products and Surface Finishing",
+        alt: "OSVID LTD Industrial & Utility Solutions",
       },
     ],
   },
@@ -104,7 +109,7 @@ const companyData = {
       id: "quality",
       label: "Quality Without Compromise",
       description:
-        "Only products we trust, tested for strength, finish, and durability.",
+        "Only materials and solutions we trust, tested for strength, finish, and durability.",
     },
     {
       id: "integrity",
@@ -114,15 +119,15 @@ const companyData = {
     },
     {
       id: "innovation",
-      label: "Innovation",
+      label: "Innovation & Versatility",
       description:
-        "We continuously refine our formulations for evolving challenges.",
+        "We continuously innovate and expand our product lines to solve evolving industrial and utility challenges.",
     },
     {
       id: "customer",
       label: "Customer-Centric",
       description:
-        "Every solution is designed around your success, not just our product line.",
+        "Every solution is designed around your project success, operational uptime, and business growth.",
     },
   ],
 };

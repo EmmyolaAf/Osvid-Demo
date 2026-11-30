@@ -63,8 +63,8 @@ export default function ServicesSection({ services: initialServices }: { service
               Bring Your Surfaces to Life and Solutions to Reality
             </p>
             <p className="mt-6 text-lg text-gray-600 max-w-2xl mx-auto">
-              Whether you need expert chemical products, flawless surface
-              installations, or technical advice you can trust, our team is
+              Whether you need industrial and utility supplies, flawless surface
+              installations, or technical consultation you can trust, our team is
               ready to deliver excellence every step of the way.
             </p>
           </div>

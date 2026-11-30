@@ -292,7 +292,7 @@ export default function DashboardOverviewPage() {
               })}
             </span>
             <span className="hidden xs:inline">&bull;</span>
-            <span className="text-[11px] sm:text-xs text-slate-400">OSVID Chemicals Hub</span>
+            <span className="text-[11px] sm:text-xs text-slate-400">OSVID Hub</span>
           </p>
         </div>
 

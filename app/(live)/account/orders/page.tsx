@@ -137,18 +137,18 @@ export default function CustomerOrdersPage() {
             </Link>
 
             <Link href="/shop">
-              <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md">
-                Browse Chemicals
+              <Button size="sm" className="bg-osvid-lime hover:bg-[#4d6d03] text-white text-xs font-bold rounded-xl shadow-md transition-colors">
+                Browse Products
               </Button>
             </Link>
           </div>
 
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Your Chemical Purchases & Live Tracking
+              Your Orders &amp; Live Tracking
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Real-time fulfillment tracking and transactional history for all your orders with OSVID CHEMICALS LTD.
+              Real-time fulfillment tracking and transactional history for all your orders with OSVID LTD.
             </p>
           </div>
 
@@ -187,11 +187,11 @@ export default function CustomerOrdersPage() {
                   No orders placed yet
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-                  When you purchase chemicals or materials from our store, your order summary and live delivery dispatch tracker will appear here.
+                  When you purchase products or materials from our store, your order summary and live delivery dispatch tracker will appear here.
                 </p>
               </div>
               <Link href="/shop">
-                <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-2xl text-xs font-bold px-6 py-5 shadow-lg shadow-orange-600/20">
+                <Button className="bg-osvid-lime hover:bg-[#4d6d03] text-white rounded-2xl text-xs font-bold px-6 py-5 shadow-lg shadow-osvid-lime/20">
                   Explore Products & Order
                 </Button>
               </Link>

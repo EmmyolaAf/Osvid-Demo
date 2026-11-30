@@ -395,7 +395,7 @@ export default function ProductCard({
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6 text-center">
             <ShoppingCart size={40} className="mb-2 text-slate-300" />
-            <span className="text-xs font-medium text-slate-400">OSVID Chemical Formulation</span>
+            <span className="text-xs font-medium text-slate-400">OSVID Industrial Supply</span>
           </div>
         )}
 

@@ -189,7 +189,7 @@ export default function ServicesDashboardPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
-            Create, update, and manage the chemical application services rendered by OSVID Chemicals.
+            Create, update, and manage the technical and industrial services rendered by OSVID LTD.
           </p>
         </div>
 

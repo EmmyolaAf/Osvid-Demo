@@ -74,9 +74,9 @@ export default function HistorySectionAbout() {
 
               <div className="relative pl-6 border-l-2 border-osvid-orange/20">
                 <p className="text-lg text-gray-700 leading-relaxed">
-                  Today, OSVID has evolved into a comprehensive solutions
-                  provider, offering premium chemical and surface finishing
-                  products trusted by professionals across Nigeria.
+                  Today, OSVID has evolved into a versatile industrial and utility
+                  solutions provider, offering high-performance supplies, surface engineering,
+                  and commercial solutions trusted by professionals across Nigeria.
                 </p>
                 <div className="absolute top-0 -left-[9px] w-4 h-4 rounded-full bg-osvid-orange border-4 border-white" />
               </div>
@@ -115,7 +115,7 @@ export default function HistorySectionAbout() {
               </h3>
               <div className="text-sm text-gray-500">
                 <p className="font-medium">Founder & CEO</p>
-                <p>OSVID Chemicals</p>
+                <p>OSVID LTD</p>
               </div>
             </motion.div>
           </motion.div>

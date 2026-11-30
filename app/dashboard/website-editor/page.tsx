@@ -760,8 +760,8 @@ export default function WebsiteEditorStudioPage() {
                         Spinning Circular Text
                       </Label>
                       <Input
-                        value={content.aboutSummary.spinningBadgeText ?? "OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • "}
-                        placeholder="OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • "
+                        value={content.aboutSummary.spinningBadgeText ?? "OSVID • YEARS OF INDUSTRIAL EXCELLENCE • "}
+                        placeholder="OSVID • YEARS OF INDUSTRIAL EXCELLENCE • "
                         onChange={(e) =>
                           setContent({
                             ...content,

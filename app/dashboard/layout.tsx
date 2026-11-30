@@ -328,7 +328,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <Link href="/dashboard" onClick={() => setSidebarOpen(false)} className="flex items-center">
                   <Image
                     src="/images/logo.webp"
-                    alt="OSVID Chemicals"
+                    alt="OSVID LTD"
                     width={130}
                     height={38}
                     className="h-8 w-auto object-contain"

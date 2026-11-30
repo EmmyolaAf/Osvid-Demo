@@ -74,10 +74,10 @@ export default function ProductDetailsView({
               Product Not Found
             </h2>
             <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-              The chemical or material product you are looking for does not exist or may have been updated.
+              The product or material you are looking for does not exist or may have been updated.
             </p>
             <Link href="/shop">
-              <Button className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-semibold gap-2">
+              <Button className="bg-osvid-lime hover:bg-[#4d6d03] text-white rounded-xl text-xs font-semibold gap-2">
                 <ArrowLeft className="w-4 h-4" />
                 Return to Product Catalog
               </Button>
@@ -93,7 +93,7 @@ export default function ProductDetailsView({
       <PageHeader
         title={product.name}
         description={
-          product.category ? `Category: ${product.category}` : "Technical Chemical Formulation"
+          product.category ? `Category: ${product.category}` : "Technical Industrial Solution"
         }
         breadcrumbs={[
           { label: "Home", href: "/" },

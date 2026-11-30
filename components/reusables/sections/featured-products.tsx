@@ -23,8 +23,8 @@ export default async function FeaturedProducts() {
           Featured Products
         </h2>
         <p className="text-gray-600 max-w-2xl text-lg sm:text-xl mx-auto mb-12">
-          We manufacture and supply a wide range of high-quality construction
-          chemicals designed to meet your toughest challenges.
+          We manufacture and supply a wide range of high-quality industrial supplies,
+          surface systems, and utility solutions designed to meet your toughest challenges.
         </p>
 
         {/* Live-Synchronized Product Grid */}
@@ -32,8 +32,8 @@ export default async function FeaturedProducts() {
 
         <div className="mt-8">
           <Link href="/shop">
-            <Button className="bg-osvid-orange hover:bg-orange-700 text-white h-11 sm:h-12 px-6 py-2.5 font-semibold text-xs sm:text-sm rounded-xl shadow-md shadow-orange-600/20">
-              Explore All Chemicals ➔
+            <Button className="bg-osvid-lime hover:bg-[#4d6d03] text-white h-11 sm:h-12 px-6 py-2.5 font-semibold text-xs sm:text-sm rounded-xl shadow-md transition-colors">
+              Explore Industrial Catalog ➔
             </Button>
           </Link>
         </div>

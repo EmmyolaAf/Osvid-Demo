@@ -31,7 +31,7 @@ export default function FoundationSection() {
 
   const badgeText =
     siteContent.aboutSummary?.spinningBadgeText ||
-    "OSVID CHEMICALS • YEARS OF EXCELLENCE DELIVERY • ";
+    "OSVID • YEARS OF INDUSTRIAL EXCELLENCE • ";
   const badgeNumber =
     siteContent.aboutSummary?.spinningBadgeNumber ||
     siteContent.aboutSummary?.yearsOfExperience ||
@@ -85,24 +85,24 @@ export default function FoundationSection() {
                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-100 rounded-full">
                   <span className="w-2 h-2 bg-orange-500 rounded-full"></span>
                   <span className="text-sm font-medium text-orange-800 uppercase tracking-wider">
-                    About OSVID Chemicals Ltd.
+                    About OSVID LTD
                   </span>
                 </div>
 
                 <h2 className="text-4xl md:text-5xl font-bold text-gray-900 leading-tight">
                   Building Trust Through{" "}
-                  <span className="text-orange-500">Quality</span>
+                  <span className="text-orange-500">Quality &amp; Utility</span>
                 </h2>
 
                 <p className="text-lg text-gray-600 leading-relaxed">
                   At{" "}
                   <strong className="text-gray-800">
-                    OSVID Chemicals Ltd.
+                    OSVID LTD
                   </strong>
                   , we don&apos;t just supply products - we deliver
                   <strong className="text-gray-800"> confidence</strong>. Our
-                  journey from pioneering acrylic sealants to becoming a
-                  nationwide standard reflects our commitment to excellence in
+                  journey from pioneering surface formulations to expanding across
+                  industrial supplies and facility utility solutions reflects our commitment to excellence in
                   every solution we provide.
                 </p>
               </div>
@@ -172,7 +172,7 @@ export default function FoundationSection() {
                   <Button
                     variant="outline"
                     asChild
-                    className="h-11 sm:h-12 px-5 border-orange-500 text-orange-600 hover:bg-orange-50 rounded-xl text-xs sm:text-sm font-semibold"
+                    className="h-11 sm:h-12 px-5 border-osvid-lime text-osvid-lime hover:bg-osvid-lime/10 rounded-xl text-xs sm:text-sm font-semibold transition-colors"
                   >
                     <Link href="/contact">Contact Our Experts</Link>
                   </Button>
