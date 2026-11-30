@@ -527,8 +527,8 @@ export default function ProductCard({
             </div>
           )}
 
-          {/* Action CTAs: Variable products require choosing option & quantity */}
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          {/* Action CTAs: Stacked vertically filling card, Green Buy Now on top, Brand color Select Option / Add to Cart underneath */}
+          <div className="flex flex-col gap-2 w-full pt-1">
             <Button
               onClick={(e) => {
                 e.preventDefault();
@@ -540,7 +540,7 @@ export default function ProductCard({
                   handleBuyNow(e);
                 }
               }}
-              className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+              className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer transition-colors"
             >
               <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
               <span>Buy Now</span>
@@ -553,20 +553,18 @@ export default function ProductCard({
                   e.stopPropagation();
                   setIsOptionModalOpen(true);
                 }}
-                variant="outline"
-                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-600 hover:bg-orange-50 text-slate-800 hover:text-orange-600 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-bold bg-osvid-orange hover:bg-orange-600 text-white shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer transition-colors"
               >
-                <Layers className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                <Layers className="h-3.5 w-3.5 text-white shrink-0" />
                 <span>Select Option</span>
               </Button>
             ) : (
               <Button
                 onClick={handleAddToCart}
                 disabled={isAddingToCart}
-                variant="outline"
-                className={`w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-500 hover:bg-orange-50/50 text-slate-800 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer ${
+                className={`w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-bold transition-colors bg-osvid-orange hover:bg-orange-600 text-white shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer ${
                   justAdded || isInCart
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                    ? "bg-emerald-700 hover:bg-emerald-800"
                     : ""
                 }`}
               >
@@ -577,12 +575,12 @@ export default function ProductCard({
                   </>
                 ) : justAdded || isInCart ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <Check className="h-3.5 w-3.5 text-white shrink-0" />
                     <span>In Cart</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingCart className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                    <ShoppingCart className="h-3.5 w-3.5 text-white shrink-0" />
                     <span>Add to Cart</span>
                   </>
                 )}
@@ -748,11 +746,11 @@ export default function ProductCard({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex flex-col gap-2.5 w-full">
                   <Button
                     type="button"
                     onClick={handleModalBuyNow}
-                    className="w-full h-11 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-orange-600/20"
+                    className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-colors"
                   >
                     <Zap size={15} className="fill-current" />
                     <span>Buy Now ({formatCurrency(currency, modalLineTotal)})</span>
@@ -762,8 +760,7 @@ export default function ProductCard({
                     type="button"
                     onClick={handleModalAddToCart}
                     disabled={isAddingToCart}
-                    variant="outline"
-                    className="w-full h-11 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full h-11 bg-osvid-orange hover:bg-orange-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-colors"
                   >
                     <ShoppingCart size={15} />
                     <span>{isAddingToCart ? "Adding..." : "Add to Cart"}</span>

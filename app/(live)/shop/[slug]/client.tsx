@@ -922,7 +922,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
               <div className="space-y-2.5 pt-2">
                 <Button
                   onClick={handleBuyNow}
-                  className="w-full h-12 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black rounded-xl shadow-lg shadow-orange-600/25 text-sm gap-2 transition-all cursor-pointer flex items-center justify-center"
+                  className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl shadow-md text-sm gap-2 transition-colors cursor-pointer flex items-center justify-center"
                 >
                   <Zap size={18} className="fill-current" />
                   <span>
@@ -936,8 +936,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                   <Button
                     onClick={handleAddToCart}
                     disabled={isAddingToCart}
-                    variant="outline"
-                    className="flex-1 h-11 sm:h-12 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs sm:text-sm gap-2 transition-all cursor-pointer"
+                    className="flex-1 h-11 sm:h-12 bg-osvid-orange hover:bg-orange-600 text-white font-bold rounded-xl text-xs sm:text-sm gap-2 transition-colors cursor-pointer shadow-sm"
                   >
                     <ShoppingCart size={16} />
                     {isAddingToCart
