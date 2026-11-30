@@ -1023,7 +1023,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                   <Zap size={18} className="fill-current" />
                   <span>
                     {isVariable && !hasSelectedRequiredOptions
-                      ? "Select Option & Quantity to Buy Now"
+                      ? "Select Option to Buy Now"
                       : `Buy Now • Pay Immediately (${formatCurrency("NGN", effectiveTotal)})`}
                   </span>
                 </Button>
@@ -1039,7 +1039,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                     {isAddingToCart
                       ? "Adding to Cart..."
                       : isVariable && !hasSelectedRequiredOptions
-                      ? "Select Option to Add to Cart"
+                      ? "Select Option"
                       : `Add ${quantity} to Cart`}
                   </Button>
 

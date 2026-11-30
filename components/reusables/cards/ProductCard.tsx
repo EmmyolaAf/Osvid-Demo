@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PricingTierItem } from "@/types/auth";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   ArrowRight,
   Star,
@@ -181,12 +188,148 @@ export default function ProductCard({
     }
   };
 
+  // Option Selector Modal State for variable products
+  const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
+  const [modalAttributes, setModalAttributes] = useState<Record<string, string>>({});
+  const [modalVariationId, setModalVariationId] = useState<string>("");
+  const [modalQuantity, setModalQuantity] = useState(1);
+
+  // Selected variation inside modal
+  const selectedModalVariation = useMemo(() => {
+    if (!isVariableProduct) return undefined;
+    if (modalVariationId && product.variations) {
+      const found = product.variations.find((v: any) => v.id === modalVariationId);
+      if (found) return found;
+    }
+    if (product.variations && product.variations.length > 0 && Object.keys(modalAttributes).length > 0) {
+      return product.variations.find((v: any) => {
+        const attrs = v.attributes || {};
+        return Object.entries(modalAttributes).every(
+          ([key, val]) => !attrs[key] || attrs[key] === val
+        );
+      });
+    }
+    return undefined;
+  }, [isVariableProduct, modalVariationId, modalAttributes, product.variations]);
+
+  const hasSelectedModalOption = useMemo(() => {
+    if (!isVariableProduct) return true;
+    if (product.attributes && product.attributes.length > 0) {
+      return product.attributes.every((attr: any) => Boolean(modalAttributes[attr.name]));
+    }
+    if (product.variations && product.variations.length > 0) {
+      return Boolean(selectedModalVariation || modalVariationId);
+    }
+    return false;
+  }, [isVariableProduct, product.attributes, product.variations, modalAttributes, selectedModalVariation, modalVariationId]);
+
+  const modalUnitPrice = selectedModalVariation
+    ? Number(selectedModalVariation.salePrice || selectedModalVariation.price || displayPrice || 0)
+    : Number(displayDiscountPrice || displayPrice || 0);
+
+  const modalLineTotal = modalUnitPrice * modalQuantity;
+
+  const handleModalAddToCart = async () => {
+    if (!hasSelectedModalOption) {
+      toast.warning("Please choose an option first.");
+      return;
+    }
+    setIsAddingToCart(true);
+    try {
+      const variantLabel = Object.keys(modalAttributes).length > 0
+        ? Object.entries(modalAttributes).map(([k, v]) => `${k}: ${v}`).join(", ")
+        : selectedModalVariation?.name || undefined;
+
+      const cartItem: Omit<CartItem, "cartItemId" | "quantity"> = {
+        id: product.id,
+        name: product.name,
+        imageUrl: selectedModalVariation?.imageUrl || mainImage,
+        variant: variantLabel,
+        variationId: selectedModalVariation?.id,
+        variationAttributes: selectedModalVariation ? modalAttributes : undefined,
+        sku: selectedModalVariation?.sku,
+        pricingTierId: selectedModalVariation?.pricingTierId || product.pricingTierId,
+        pricingTierName: selectedModalVariation?.pricingTierName || product.pricingTierName,
+        pricingTiers: product.pricingTiers,
+        capacity: selectedModalVariation?.capacity !== undefined ? Number(selectedModalVariation.capacity) : undefined,
+        capacityUnit: selectedModalVariation?.capacityUnit || product.volumeUnit,
+        volumeDiscountThreshold: product.volumeDiscountThreshold,
+        volumeDiscountPercentage: product.volumeDiscountPercentage,
+        volumeUnit: product.volumeUnit,
+        pointsPerUnit: selectedModalVariation?.pointsPerUnit !== undefined ? Number(selectedModalVariation.pointsPerUnit) : product.pointsPerUnit,
+        pointsThreshold: selectedModalVariation?.pointsThreshold !== undefined ? Number(selectedModalVariation.pointsThreshold) : product.pointsThreshold,
+        pointsDiscountPercentage: selectedModalVariation?.pointsDiscountPercentage !== undefined ? Number(selectedModalVariation.pointsDiscountPercentage) : product.pointsDiscountPercentage,
+        isPointsEligible: product.isPointsEligible,
+        priceData: {
+          price: modalUnitPrice,
+          currency,
+          formatted: {
+            price: formatCurrency(currency, modalUnitPrice),
+          },
+        },
+      };
+
+      await addToCart(cartItem, modalQuantity);
+      setJustAdded(true);
+      setIsOptionModalOpen(false);
+      toast.success(`Added ${modalQuantity}x ${product.name} (${variantLabel || "Selected Option"}) to cart!`);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to add to cart.");
+    } finally {
+      setIsAddingToCart(false);
+    }
+  };
+
+  const handleModalBuyNow = () => {
+    if (!hasSelectedModalOption) {
+      toast.warning("Please select an option before buying now.");
+      return;
+    }
+    const variantLabel = Object.keys(modalAttributes).length > 0
+      ? Object.entries(modalAttributes).map(([k, v]) => `${k}: ${v}`).join(", ")
+      : selectedModalVariation?.name || undefined;
+
+    const buyItem: Omit<CartItem, "cartItemId" | "quantity"> = {
+      id: product.id,
+      name: product.name,
+      imageUrl: selectedModalVariation?.imageUrl || mainImage,
+      variant: variantLabel,
+      variationId: selectedModalVariation?.id,
+      variationAttributes: selectedModalVariation ? modalAttributes : undefined,
+      sku: selectedModalVariation?.sku,
+      pricingTierId: selectedModalVariation?.pricingTierId || product.pricingTierId,
+      pricingTierName: selectedModalVariation?.pricingTierName || product.pricingTierName,
+      pricingTiers: product.pricingTiers,
+      capacity: selectedModalVariation?.capacity !== undefined ? Number(selectedModalVariation.capacity) : undefined,
+      capacityUnit: selectedModalVariation?.capacityUnit || product.volumeUnit,
+      volumeDiscountThreshold: product.volumeDiscountThreshold,
+      volumeDiscountPercentage: product.volumeDiscountPercentage,
+      volumeUnit: product.volumeUnit,
+      pointsPerUnit: selectedModalVariation?.pointsPerUnit !== undefined ? Number(selectedModalVariation.pointsPerUnit) : product.pointsPerUnit,
+      pointsThreshold: selectedModalVariation?.pointsThreshold !== undefined ? Number(selectedModalVariation.pointsThreshold) : product.pointsThreshold,
+      pointsDiscountPercentage: selectedModalVariation?.pointsDiscountPercentage !== undefined ? Number(selectedModalVariation.pointsDiscountPercentage) : product.pointsDiscountPercentage,
+      isPointsEligible: product.isPointsEligible,
+      priceData: {
+        price: modalUnitPrice,
+        currency,
+        formatted: {
+          price: formatCurrency(currency, modalUnitPrice),
+        },
+      },
+    };
+
+    setIsOptionModalOpen(false);
+    initiateBuyNow(buyItem, modalQuantity);
+  };
+
   const handleBuyNow = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     if (isVariableProduct) {
-      router.push(`/shop/${product.slug}?buyNow=1`);
+      setIsOptionModalOpen(true);
+      toast.info("Please select an option to buy now.");
       return;
     }
 
@@ -394,26 +537,38 @@ export default function ProductCard({
           )}
 
           {/* Action CTAs: Variable products require choosing option & quantity */}
-          {isVariableProduct ? (
-            <Link href={`/shop/${product.slug}`} className="block w-full pt-1">
-              <Button
-                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-2 text-center whitespace-normal break-words leading-tight cursor-pointer"
-              >
-                <Layers className="h-4 w-4 text-white shrink-0" />
-                <span>Select Option & Quantity</span>
-                <ArrowRight className="h-3.5 w-3.5 text-white shrink-0" />
-              </Button>
-            </Link>
-          ) : (
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                onClick={handleBuyNow}
-                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
-              >
-                <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
-                <span>Buy Now</span>
-              </Button>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (isVariableProduct) {
+                  setIsOptionModalOpen(true);
+                  toast.info("Please select an option to buy now.");
+                } else {
+                  handleBuyNow(e);
+                }
+              }}
+              className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+            >
+              <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
+              <span>Buy Now</span>
+            </Button>
 
+            {isVariableProduct ? (
+              <Button
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsOptionModalOpen(true);
+                }}
+                variant="outline"
+                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-600 hover:bg-orange-50 text-slate-800 hover:text-orange-600 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+              >
+                <Layers className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                <span>Select Option</span>
+              </Button>
+            ) : (
               <Button
                 onClick={handleAddToCart}
                 disabled={isAddingToCart}
@@ -441,10 +596,203 @@ export default function ProductCard({
                   </>
                 )}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Option Selection Modal for Variable Products */}
+      {isVariableProduct && (
+        <Dialog open={isOptionModalOpen} onOpenChange={setIsOptionModalOpen}>
+          <DialogContent className="w-[90vw] sm:max-w-[60vw] max-h-[90vh] overflow-y-auto rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-2xl">
+            <DialogHeader className="space-y-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 text-xs font-black uppercase">
+                  <Layers size={12} className="text-orange-600" />
+                  Select Variation
+                </span>
+                <span className="text-xs text-slate-500 font-medium">
+                  {product.category || "Industrial Formulation"}
+                </span>
+              </div>
+              <DialogTitle className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
+                {product.name}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-600">
+                Please select your preferred specification and quantity below before adding to cart or purchasing.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 pt-4">
+              {/* Product preview banner */}
+              <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-white border border-slate-200 shrink-0">
+                  <Image
+                    src={selectedModalVariation?.imageUrl || mainImage}
+                    alt={product.name}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-base font-black text-slate-900">
+                    {formatCurrency(currency, modalUnitPrice)}
+                  </div>
+                  <div className="text-xs text-slate-500 truncate">
+                    {hasSelectedModalOption
+                      ? `Selected: ${
+                          Object.entries(modalAttributes).map(([k, v]) => `${k}: ${v}`).join(", ") ||
+                          selectedModalVariation?.name || "Ready"
+                        }`
+                      : "Please choose an option"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Attributes based selection */}
+              {product.attributes && product.attributes.length > 0 && (
+                <div className="space-y-4">
+                  {product.attributes.map((attr: any) => (
+                    <div key={attr.id || attr.name} className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-700">{attr.name}:</span>
+                        <span className="font-extrabold text-orange-600">
+                          {modalAttributes[attr.name] || "None selected"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(attr.values || []).map((val: string) => {
+                          const isSelected = modalAttributes[attr.name] === val;
+                          return (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => {
+                                const updated = { ...modalAttributes, [attr.name]: val };
+                                setModalAttributes(updated);
+                              }}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                                isSelected
+                                  ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20 scale-102"
+                                  : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Direct Variations selection if no attributes */}
+              {(!product.attributes || product.attributes.length === 0) && product.variations && product.variations.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-700 block">Available Options:</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {product.variations.map((v: any) => {
+                      const isSelected = (selectedModalVariation && selectedModalVariation.id === v.id) || modalVariationId === v.id;
+                      const label = v.name || Object.values(v.attributes || {}).join(" / ") || `Variation ${v.id.slice(0, 6)}`;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            setModalVariationId(v.id);
+                            if (v.attributes) setModalAttributes(v.attributes);
+                          }}
+                          className={`p-3 rounded-xl text-xs text-left font-bold transition-all border flex items-center justify-between cursor-pointer ${
+                            isSelected
+                              ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20"
+                              : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          <div>
+                            <span className="block font-extrabold">{label}</span>
+                            <span className={`text-[11px] ${isSelected ? "text-orange-100" : "text-slate-500"}`}>
+                              {formatCurrency(currency, v.salePrice || v.price)}
+                            </span>
+                          </div>
+                          {isSelected && <Check size={16} className="shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Quantity selector */}
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <span className="text-xs font-bold text-slate-700">Quantity:</span>
+                <div className="flex items-center border border-slate-300 rounded-xl bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setModalQuantity((q) => Math.max(1, q - 1))}
+                    disabled={modalQuantity <= 1}
+                    className="h-8 w-8 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                  >
+                    -
+                  </button>
+                  <span className="w-12 text-center font-black text-sm text-slate-900">
+                    {modalQuantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setModalQuantity((q) => q + 1)}
+                    className="h-8 w-8 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* Total & Action Buttons */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500 font-medium">Subtotal</span>
+                  <span className="text-base font-black text-slate-900">
+                    {formatCurrency(currency, modalLineTotal)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Button
+                    type="button"
+                    onClick={handleModalBuyNow}
+                    className="w-full h-11 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-orange-600/20"
+                  >
+                    <Zap size={15} className="fill-current" />
+                    <span>Buy Now ({formatCurrency(currency, modalLineTotal)})</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    onClick={handleModalAddToCart}
+                    disabled={isAddingToCart}
+                    variant="outline"
+                    className="w-full h-11 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ShoppingCart size={15} />
+                    <span>{isAddingToCart ? "Adding..." : "Add to Cart"}</span>
+                  </Button>
+                </div>
+
+                <div className="text-center pt-1">
+                  <Link
+                    href={`/shop/${product.slug}`}
+                    onClick={() => setIsOptionModalOpen(false)}
+                    className="text-xs text-orange-600 hover:underline font-semibold"
+                  >
+                    View complete product details &amp; technical specifications &rarr;
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </FadeInAnimationWrapper>
   );
 }
