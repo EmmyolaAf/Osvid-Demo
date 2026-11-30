@@ -288,7 +288,7 @@ function VisualEditorToolbarInner() {
     }));
   };
 
-  if (!canEdit || !user) {
+  if (!canEdit || !user || !isEditMode) {
     return null;
   }
 
@@ -328,8 +328,7 @@ function VisualEditorToolbarInner() {
       {/* ============================================================ */}
       {/* TOP FLOATING VISUAL BUILDER WORKSPACE BAR */}
       {/* ============================================================ */}
-      {isEditMode ? (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] bg-slate-900/95 backdrop-blur-md text-white border border-white/20 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 sm:gap-4 max-w-[96vw] overflow-x-auto">
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[99999] bg-slate-900/95 backdrop-blur-md text-white border border-white/20 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 sm:gap-4 max-w-[96vw] overflow-x-auto">
           <div className="flex items-center gap-2 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-black uppercase tracking-wider text-orange-400">
@@ -405,40 +404,6 @@ function VisualEditorToolbarInner() {
             <X size={16} />
           </button>
         </div>
-      ) : (
-        /* Floating Minimized Admin Trigger */
-        <div className="fixed bottom-6 right-6 z-[99999] flex items-center gap-3 bg-slate-900/95 backdrop-blur-md text-white border border-white/20 p-2 pl-4 rounded-2xl shadow-2xl">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping" />
-            <span className="text-xs font-bold uppercase tracking-wider text-orange-400">Admin Mode</span>
-          </div>
-
-          <div className="h-4 w-px bg-white/20" />
-
-          <Button
-            size="sm"
-            onClick={() => {
-              setIsEditMode(true);
-              setIsSelectMode(true);
-            }}
-            className="bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs rounded-lg shadow-sm gap-1.5 h-8 sm:h-9 px-3 cursor-pointer transition-colors"
-          >
-            <Edit3 size={14} />
-            <span>Click to Edit Page</span>
-          </Button>
-
-          <Link href="/dashboard/website-editor">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-slate-300 hover:text-white hover:bg-white/10 text-xs h-9 rounded-xl gap-1 px-2.5"
-            >
-              <Sliders size={14} />
-              <span className="hidden sm:inline">Page Selector</span>
-            </Button>
-          </Link>
-        </div>
-      )}
 
       {/* ============================================================ */}
       {/* FLOATING HOVER ELEMENT TOOLTIP */}
