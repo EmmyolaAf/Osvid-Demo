@@ -9,6 +9,7 @@ import getCoreValueIcon from "@/helpers/getHelperIcon";
 import IntroSectionAbout from "@/components/reusables/sections/about/IntroSection.about";
 import HistorySectionAbout from "@/components/reusables/sections/about/HistorySection.about";
 import TeamSectionAbout from "@/components/reusables/sections/about/TeamSection.about";
+import FaithTicker from "@/components/reusables/sections/about/FaithTicker";
 
 export const revalidate = 300;
 
@@ -36,13 +37,7 @@ export default async function AboutPage() {
 
       <IntroSectionAbout />
 
-      <div className="bg-osvid-blue text-osvid-orange w-full">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="py-4 uppercase text-2xl md:text-4xl text-center">
-            Jesus Loves You . Don&apos;t die in your Sin.
-          </h2>
-        </div>
-      </div>
+      <FaithTicker />
 
       <HistorySectionAbout />
 

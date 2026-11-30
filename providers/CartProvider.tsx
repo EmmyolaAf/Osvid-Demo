@@ -13,7 +13,7 @@ import { PricingTierItem } from "@/types/auth";
 import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase/client";
-import { collection, doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, deleteDoc, collection } from "firebase/firestore";
 
 const LOCAL_STORAGE_KEY = "osvid_persistent_cart_v2";
 const CART_META_KEY = "osvid_cart_meta_v2";
@@ -257,7 +257,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (!isMounted) return;
 
         if (cartSnap.exists()) {
-          const cloudData = cartSnap.data();
+          const cloudData = cartSnap.data() as { items?: CartItem[] } | undefined;
           const cloudItems: CartItem[] = Array.isArray(cloudData?.items) ? cloudData.items : [];
 
           // Smart merge: combine local guest cart items with cloud items
@@ -289,7 +289,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             if (typeof window !== "undefined") {
               try {
                 localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-              } catch {}
+              } catch { }
             }
             return merged;
           });
@@ -432,8 +432,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           sessionStorage.removeItem(k);
         });
       }
-      if (user?.uid) {
-        await deleteDoc(doc(collection(db, "user_carts"), user.uid)).catch(() => {});
+      const currentUserId = user?.uid;
+      if (currentUserId) {
+        await deleteDoc(doc(collection(db, "user_carts"), currentUserId)).catch(() => { });
       }
     } catch (err) {
       setError("Failed to clear cart");
