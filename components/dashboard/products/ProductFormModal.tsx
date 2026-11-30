@@ -402,6 +402,18 @@ export function ProductFormModal({
       return;
     }
 
+    const shortDescWords = shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0;
+    if (shortDescription.length > 160) {
+      toast.error("Short description must not exceed 160 characters.");
+      setCurrentStepIndex(0);
+      return;
+    }
+    if (shortDescWords > 25) {
+      toast.error("Short description must not exceed 25 words.");
+      setCurrentStepIndex(0);
+      return;
+    }
+
     let primaryPrice = parseFloat(price);
     if (isVariable) {
       if (variations.length === 0) {
@@ -609,13 +621,36 @@ export function ProductFormModal({
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-slate-700">Short Summary</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-bold text-slate-700">Short Summary (Card Preview)</Label>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      shortDescription.length > 150 || (shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0) > 23
+                        ? "text-orange-600 font-bold"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    {shortDescription.length}/160 chars • {shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0}/25 words
+                  </span>
+                </div>
                 <Input
                   value={shortDescription}
-                  onChange={(e) => setShortDescription(e.target.value)}
-                  placeholder="One sentence summary shown on product highlights and quotes..."
+                  onChange={(e) => {
+                    const text = e.target.value.slice(0, 160);
+                    const words = text.trim() ? text.trim().split(/\s+/) : [];
+                    if (words.length <= 25) {
+                      setShortDescription(text);
+                    } else if (text.length < shortDescription.length) {
+                      setShortDescription(text);
+                    }
+                  }}
+                  maxLength={160}
+                  placeholder="One sentence summary shown on product cards (max 160 characters / 25 words)..."
                   className="h-10 text-xs rounded-xl"
                 />
+                <p className="text-[10px] text-slate-400">
+                  Displayed directly on product cards across the shop, category pages, and quotation views.
+                </p>
               </div>
 
               <div className="space-y-1">

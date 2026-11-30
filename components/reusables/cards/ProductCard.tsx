@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { PricingTierItem } from "@/types/auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,9 +17,11 @@ import {
   ShieldCheck,
   Layers,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import { FadeInAnimationWrapper } from "../custom-animation-wrapper";
 import formatCurrency from "@/helpers/formatCurrency";
+import { stripHtmlTags } from "@/helpers/text";
 import { useCart } from "@/providers/CartProvider";
 import { toast } from "sonner";
 import type { CartItem } from "@/providers/CartProvider";
@@ -28,6 +31,8 @@ interface ProductCardProps {
     id: string;
     slug: string;
     name: string;
+    description?: string;
+    shortDescription?: string;
     price?: number;
     discountPrice?: number;
     image?: string;
@@ -58,10 +63,11 @@ export default function ProductCard({
   currency = "NGN",
   rating = 5,
 }: ProductCardProps) {
+  const router = useRouter();
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
-  const { cart, addToCart } = useCart();
+  const { cart, addToCart, initiateBuyNow } = useCart();
 
   const mainImage = product.imageUrl || product.image || "/images/placeholder.webp";
   const isVariableWithOptions =
@@ -155,6 +161,49 @@ export default function ProductCard({
     } finally {
       setIsAddingToCart(false);
     }
+  };
+
+  const handleBuyNow = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (isVariableWithOptions) {
+      router.push(`/shop/${product.slug}?buyNow=1`);
+      return;
+    }
+
+    const buyItem: Omit<CartItem, "cartItemId" | "quantity"> = {
+      id: product.id,
+      name: product.name,
+      priceData: {
+        price: displayPrice || 0,
+        discountedPrice: displayDiscountPrice,
+        currency,
+        formatted: {
+          price: formatCurrency(currency, displayPrice || 0),
+          ...(hasDiscount && {
+            discountedPrice: formatCurrency(
+              currency,
+              displayDiscountPrice || 0
+            ),
+          }),
+        },
+      },
+      imageUrl: mainImage,
+      variant: product.variant,
+      pricingTierId: product.pricingTierId,
+      pricingTierName: product.pricingTierName,
+      pricingTiers: product.pricingTiers,
+      volumeDiscountThreshold: product.volumeDiscountThreshold,
+      volumeDiscountPercentage: product.volumeDiscountPercentage,
+      volumeUnit: product.volumeUnit,
+      pointsPerUnit: product.pointsPerUnit,
+      pointsThreshold: product.pointsThreshold,
+      pointsDiscountPercentage: product.pointsDiscountPercentage,
+      isPointsEligible: product.isPointsEligible,
+    };
+
+    initiateBuyNow(buyItem, 1);
   };
 
   return (
@@ -263,6 +312,17 @@ export default function ProductCard({
               {product.name}
             </h3>
           </Link>
+
+          {/* Short Description on Card */}
+          {(product.shortDescription || product.description) && (
+            <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed font-normal">
+              {stripHtmlTags(product.shortDescription || product.description || "")
+                .replace(/—/g, "")
+                .replace(/\s*\*\s*/g, " ")
+                .replace(/\s{2,}/g, " ")
+                .trim()}
+            </p>
+          )}
         </div>
 
         {/* Pricing & Cart Action */}
@@ -302,45 +362,56 @@ export default function ProductCard({
             </div>
           )}
 
-          {/* Add to Cart or Select Options for Variable Products */}
-          {isVariableWithOptions ? (
-            <Link href={`/shop/${product.slug}`} className="block w-full">
-              <Button
-                variant="outline"
-                className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-3 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-600 hover:bg-orange-50 text-slate-800 hover:text-orange-600 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight"
-              >
-                <Layers className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                <span>Select Options ({product.variations?.length} sizes)</span>
-              </Button>
-            </Link>
-          ) : (
+          {/* Action CTAs: Direct Buy Now & Add to Cart / Select Options */}
+          <div className="grid grid-cols-2 gap-2 pt-1">
             <Button
-              onClick={handleAddToCart}
-              disabled={isAddingToCart}
-              className={`w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-3 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 text-center whitespace-normal break-words leading-tight ${
-                justAdded || isInCart
-                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  : "bg-orange-600 hover:bg-orange-700 text-white hover:shadow-orange-600/20 hover:shadow-md"
-              }`}
+              onClick={handleBuyNow}
+              className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-sm hover:shadow-orange-600/20 hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
             >
-              {isAddingToCart ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  <span>Adding to Cart...</span>
-                </>
-              ) : justAdded || isInCart ? (
-                <>
-                  <Check className="h-4 w-4 shrink-0" />
-                  <span>{isInCart ? "In Your Cart" : "Added to Cart!"}</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
-                  <span>Add to Cart</span>
-                </>
-              )}
+              <Zap className="h-3.5 w-3.5 fill-current shrink-0" />
+              <span>Buy Now</span>
             </Button>
-          )}
+
+            {isVariableWithOptions ? (
+              <Link href={`/shop/${product.slug}`} className="block w-full">
+                <Button
+                  variant="outline"
+                  className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-600 hover:bg-orange-50 text-slate-800 hover:text-orange-600 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer"
+                >
+                  <Layers className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                  <span>Options</span>
+                </Button>
+              </Link>
+            ) : (
+              <Button
+                onClick={handleAddToCart}
+                disabled={isAddingToCart}
+                variant="outline"
+                className={`w-full min-h-[38px] sm:min-h-[40px] h-auto py-2 px-2 rounded-xl text-xs font-bold transition-all border-slate-300 hover:border-orange-500 hover:bg-orange-50/50 text-slate-800 flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer ${
+                  justAdded || isInCart
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                    : ""
+                }`}
+              >
+                {isAddingToCart ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    <span>Adding...</span>
+                  </>
+                ) : justAdded || isInCart ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span>In Cart</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                    <span>Add to Cart</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </FadeInAnimationWrapper>

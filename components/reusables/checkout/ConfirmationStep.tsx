@@ -12,7 +12,8 @@ import { useEffect } from "react";
 
 export function ConfirmationStep() {
   const { checkoutData, clearCheckoutData } = useCheckout();
-  const { cart, clearCart } = useCart();
+  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
+  const checkoutItems = activeCheckoutItems;
 
   // Calculate delivery date (3 days for shipping, 1 for pickup)
   const deliveryDate = new Date();
@@ -23,12 +24,12 @@ export function ConfirmationStep() {
 
   // Calculate order summary
   const orderSummary = {
-    items: cart.map((item) => ({
+    items: checkoutItems.map((item) => ({
       name: item.name,
       quantity: item.quantity,
       price: item.priceData.discountedPrice || item.priceData.price,
     })),
-    subtotal: cart.reduce(
+    subtotal: checkoutItems.reduce(
       (sum, item) =>
         sum +
         (item.priceData.discountedPrice || item.priceData.price) *
@@ -43,10 +44,14 @@ export function ConfirmationStep() {
   // Clear cart and checkout data when component unmounts
   useEffect(() => {
     return () => {
-      clearCart();
+      if (buyNowItem) {
+        clearBuyNow();
+      } else {
+        clearCart();
+      }
       clearCheckoutData();
     };
-  }, [clearCart, clearCheckoutData]);
+  }, [buyNowItem, clearBuyNow, clearCart, clearCheckoutData]);
 
   if (!checkoutData.orderId) {
     return (

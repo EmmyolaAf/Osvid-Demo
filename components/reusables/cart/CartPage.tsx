@@ -9,7 +9,7 @@ import Link from "next/link";
 import { EmptyCartState } from "../checkout/EmptyState";
 
 export function CartPage() {
-  const { cart, subtotal, totalItems, totalCartPoints, isLoading, error } = useCart();
+  const { cart, clearBuyNow, subtotal, totalItems, totalCartPoints, isLoading, error } = useCart();
 
   if (isLoading) {
     return (
@@ -75,7 +75,9 @@ export function CartPage() {
             </div>
 
             <Button asChild className="w-full mt-6" size="lg">
-              <Link href="/checkout">Proceed to Checkout</Link>
+              <Link href="/checkout" onClick={() => clearBuyNow()}>
+                Proceed to Checkout
+              </Link>
             </Button>
           </div>
         </div>

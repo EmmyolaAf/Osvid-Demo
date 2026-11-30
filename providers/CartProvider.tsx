@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { useRouter } from "next/navigation";
 import { PricingTierItem } from "@/types/auth";
 import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
 import { useAuth } from "@/contexts/AuthContext";
@@ -162,13 +163,23 @@ interface CartContextType {
   error: string | null;
   cartCreatedAt: string | null;
   cartUpdatedAt: string | null;
+  buyNowItem: CartItem | null;
+  setBuyNowItem: (item: CartItem | null) => void;
+  clearBuyNow: () => void;
+  initiateBuyNow: (
+    product: Omit<CartItem, "cartItemId" | "quantity">,
+    quantity?: number
+  ) => void;
+  activeCheckoutItems: CartItem[];
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const { user } = useAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [buyNowItem, setBuyNowItemState] = useState<CartItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +187,60 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cartUpdatedAt, setCartUpdatedAt] = useState<string | null>(null);
   const isInitialLoadRef = useRef(true);
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Initialize buyNowItem from sessionStorage if present
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const raw = sessionStorage.getItem("osvid_buy_now_item_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.id) {
+            setBuyNowItemState(parsed);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("Could not load buy now item:", e);
+    }
+  }, []);
+
+  const setBuyNowItem = useCallback((item: CartItem | null) => {
+    setBuyNowItemState(item);
+    try {
+      if (typeof window !== "undefined") {
+        if (item) {
+          sessionStorage.setItem("osvid_buy_now_item_v1", JSON.stringify(item));
+        } else {
+          sessionStorage.removeItem("osvid_buy_now_item_v1");
+        }
+      }
+    } catch (e) {
+      console.warn("Could not persist buy now item:", e);
+    }
+  }, []);
+
+  const clearBuyNow = useCallback(() => {
+    setBuyNowItem(null);
+  }, [setBuyNowItem]);
+
+  const initiateBuyNow = useCallback(
+    (product: Omit<CartItem, "cartItemId" | "quantity">, quantity: number = 1) => {
+      const uniqueId = `buynow_${product.id}_${Date.now()}`;
+      const item: CartItem = {
+        ...product,
+        cartItemId: uniqueId,
+        quantity: Math.max(1, quantity),
+      };
+      setBuyNowItem(item);
+      router.push("/checkout");
+    },
+    [setBuyNowItem, router]
+  );
+
+  const activeCheckoutItems = useMemo(() => {
+    return buyNowItem ? [buyNowItem] : cart;
+  }, [buyNowItem, cart]);
 
   // 1. Initial Load from Persistent Local Storage (with Legacy Migration)
   useEffect(() => {
@@ -476,6 +541,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         error,
         cartCreatedAt,
         cartUpdatedAt,
+        buyNowItem,
+        setBuyNowItem,
+        clearBuyNow,
+        initiateBuyNow,
+        activeCheckoutItems,
       }}
     >
       {children}

@@ -21,6 +21,7 @@ const emptySubscribe = () => () => {};
 export function CartDrawer() {
   const {
     cart,
+    clearBuyNow,
     isCartOpen,
     closeCart,
     subtotal,
@@ -93,7 +94,13 @@ export function CartDrawer() {
                   <span>₦{subtotal.toLocaleString()}</span>
                 </div>
                 <Button asChild className="w-full" size="lg">
-                  <Link href="/checkout" onClick={closeCart}>
+                  <Link
+                    href="/checkout"
+                    onClick={() => {
+                      clearBuyNow();
+                      closeCart();
+                    }}
+                  >
                     Proceed to Checkout
                   </Link>
                 </Button>

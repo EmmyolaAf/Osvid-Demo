@@ -28,7 +28,8 @@ type PaymentStatus = "idle" | "processing" | "success" | "failed";
 type QuoteState = "loading" | "ready" | "error";
 
 export function OrderSummaryStep() {
-  const { cart, clearCart } = useCart();
+  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
+  const checkoutItems = activeCheckoutItems;
   const { checkoutData, updateCheckoutData, goToPrevStep, goToNextStep } = useCheckout();
   const { user, userProfile } = useAuth();
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>("idle");
@@ -56,7 +57,7 @@ export function OrderSummaryStep() {
     customerQualifyingPoints?: number;
     totalAccumulatedPoints?: number;
   }>(() => {
-    const fallbackSubtotal = cart.reduce(
+    const fallbackSubtotal = checkoutItems.reduce(
       (sum, item) =>
         sum +
         (item.priceData.discountedPrice || item.priceData.price) * item.quantity,
@@ -76,7 +77,7 @@ export function OrderSummaryStep() {
   );
 
   const intentSignature = JSON.stringify({
-    items: cart
+    items: checkoutItems
       .map((i) => ({ id: i.id, q: i.quantity }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     deliveryMethod: checkoutData.deliveryMethod,
@@ -100,7 +101,7 @@ export function OrderSummaryStep() {
 
   // Fetch Authoritative Server Quote
   const fetchAuthoritativeQuote = async (couponToUse?: string) => {
-    if (cart.length === 0) {
+    if (checkoutItems.length === 0) {
       setQuoteState("ready");
       return;
     }
@@ -113,7 +114,7 @@ export function OrderSummaryStep() {
         body: JSON.stringify({
           authenticatedUserId: user?.uid,
           customerQualifyingPoints: userProfile?.accumulatedQualifyingPoints || 0,
-          items: cart.map((it) => ({
+          items: checkoutItems.map((it) => ({
             productId: it.id,
             quantity: it.quantity,
             variationId: it.variationId,
@@ -154,7 +155,7 @@ export function OrderSummaryStep() {
       }
 
       // Smooth fallback to verified cart pricing if server endpoint is unavailable (e.g. static hosting)
-      const fallbackSubtotal = cart.reduce(
+      const fallbackSubtotal = checkoutItems.reduce(
         (sum, it) => sum + (it.priceData.discountedPrice || it.priceData.price) * it.quantity,
         0
       );
@@ -169,7 +170,7 @@ export function OrderSummaryStep() {
       setQuoteState("ready");
     } catch (err) {
       console.warn("Could not retrieve server quote, using calculated cart totals:", err);
-      const fallbackSubtotal = cart.reduce(
+      const fallbackSubtotal = checkoutItems.reduce(
         (sum, it) => sum + (it.priceData.discountedPrice || it.priceData.price) * it.quantity,
         0
       );
@@ -201,12 +202,12 @@ export function OrderSummaryStep() {
     initializePayment();
   }, []);
 
-  // Update server quote when cart, delivery method, shipping address, or pickup location changes (Requirement 17)
+  // Update server quote when checkoutItems, delivery method, shipping address, or pickup location changes (Requirement 17)
   useEffect(() => {
     fetchAuthoritativeQuote();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    cart,
+    checkoutItems,
     checkoutData.deliveryMethod,
     checkoutData.shippingAddress?.state,
     checkoutData.shippingAddress?.city,
@@ -228,7 +229,7 @@ export function OrderSummaryStep() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: cart.map((it) => ({
+          items: checkoutItems.map((it) => ({
             productId: it.id,
             quantity: it.quantity,
             variationId: it.variationId,
@@ -303,7 +304,7 @@ export function OrderSummaryStep() {
         throw new Error("Customer contact name and email are required to proceed.");
       }
 
-      if (cart.length === 0) {
+      if (checkoutItems.length === 0) {
         throw new Error("Your cart is empty. Please add items before checking out.");
       }
 
@@ -331,7 +332,7 @@ export function OrderSummaryStep() {
           },
           body: JSON.stringify({
             checkoutRequestId, // Stable client request ID
-            items: cart.map((it) => ({
+            items: checkoutItems.map((it) => ({
               productId: it.id,
               quantity: it.quantity,
               variationId: it.variationId,
@@ -440,7 +441,11 @@ export function OrderSummaryStep() {
 
         updateCheckoutData({ orderId: resolvedOrderId });
         setPaymentStatus("success");
-        clearCart();
+        if (buyNowItem) {
+          clearBuyNow();
+        } else {
+          clearCart();
+        }
         goToNextStep();
 
         toast.success("Payment verified! Your order has been placed.", {
@@ -501,7 +506,7 @@ export function OrderSummaryStep() {
                 country: "Nigeria",
               }
             : undefined,
-          items: cart.map((it) => ({
+          items: checkoutItems.map((it) => ({
             id: it.cartItemId || it.id,
             productId: it.id,
             productName: it.name,
@@ -515,7 +520,7 @@ export function OrderSummaryStep() {
             pointsDiscountApplied: (it.priceData.discountedPrice !== undefined && it.priceData.discountedPrice < it.priceData.price),
             pointsDiscountPercentage: it.pointsDiscountPercentage ?? 0,
           })),
-          totalPointsEarned: quoteTotals.totalCartPoints ?? cart.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0),
+          totalPointsEarned: quoteTotals.totalCartPoints ?? checkoutItems.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0),
           accumulatedPointsAtOrder: quoteTotals.totalAccumulatedPoints ?? userProfile?.accumulatedQualifyingPoints ?? 0,
           subtotal: quoteTotals.subtotal,
           shippingFee: quoteTotals.shippingFee || 0,
@@ -545,7 +550,7 @@ export function OrderSummaryStep() {
             checkoutData.deliveryMethod === "shipping"
               ? `${checkoutData.shippingAddress?.streetAddress || ""}, ${checkoutData.shippingAddress?.city || ""}`
               : "Store Pickup",
-          items: cart.map((it) => ({
+          items: checkoutItems.map((it) => ({
             productName: it.name,
             quantity: it.quantity,
             unit: (it as any).packaging || (it as any).unit || "Unit",
@@ -562,7 +567,11 @@ export function OrderSummaryStep() {
 
       updateCheckoutData({ orderId: registeredOrderId });
       setPaymentStatus("success");
-      clearCart();
+      if (buyNowItem) {
+        clearBuyNow();
+      } else {
+        clearCart();
+      }
       goToNextStep();
 
       toast.success("Order placed successfully!", {
@@ -616,7 +625,7 @@ export function OrderSummaryStep() {
       ) : isQuoteError ? (
         <AlertCircle className="mr-2 h-4 w-4" />
       ) : null,
-      disabled: !isQuoteReady || cart.length === 0,
+      disabled: !isQuoteReady || checkoutItems.length === 0,
       variant: isQuoteError ? ("secondary" as const) : ("default" as const),
     },
   }[paymentStatus];
@@ -626,7 +635,7 @@ export function OrderSummaryStep() {
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
         <OrderItemsList
-          items={cart.map((item) => ({
+          items={checkoutItems.map((item) => ({
             ...item,
             _id: (item as any)._id ?? item.id,
             slug: (item as any).slug ?? item.id,
@@ -705,7 +714,7 @@ export function OrderSummaryStep() {
                     Commercial Points in Cart:
                   </span>
                   <span className="font-black text-indigo-700 bg-white/90 px-2 py-0.5 rounded-lg border border-indigo-200">
-                    +{(quoteTotals.totalCartPoints ?? cart.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0)).toFixed(1)} pts
+                    +{(quoteTotals.totalCartPoints ?? checkoutItems.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0)).toFixed(1)} pts
                   </span>
                 </div>
                 {userProfile?.accumulatedQualifyingPoints !== undefined && (
@@ -720,7 +729,7 @@ export function OrderSummaryStep() {
             <div className="space-y-2.5 text-sm pt-1">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 font-medium text-xs">
-                  Subtotal ({cart.length} items):
+                  Subtotal ({checkoutItems.length} {checkoutItems.length === 1 ? "item" : "items"}):
                 </span>
                 <span className="font-bold text-slate-800 text-xs">
                   {formatCurrency("NGN", quoteTotals.subtotal)}

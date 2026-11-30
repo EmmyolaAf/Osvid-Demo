@@ -263,6 +263,14 @@ export default async function ProductCategoryDetailPage({
                       price: p.price,
                       discountPrice: p.discountPrice,
                       image: p.imageUrl,
+                      category: p.category,
+                      shortDescription: p.shortDescription,
+                      description: p.description,
+                      productType: p.productType,
+                      variations: p.variations,
+                      pricingTierId: p.pricingTierId,
+                      pricingTierName: p.pricingTierName,
+                      pricingTiers: p.pricingTiers,
                     }}
                   />
                 ))}

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,10 +28,11 @@ import {
   ArrowRight,
   ShieldAlert,
   FileSpreadsheet,
+  Zap,
 } from "lucide-react";
 import QuoteRequestModal from "@/components/reusables/forms/QuoteRequestModal";
 import formatCurrency from "@/helpers/formatCurrency";
-import { useCart } from "@/providers/CartProvider";
+import { useCart, type CartItem } from "@/providers/CartProvider";
 import { toast } from "sonner";
 import companyData from "@/data/company";
 import BackInStockNotificationButton from "@/components/reusables/BackInStockNotificationButton";
@@ -41,7 +43,8 @@ interface ProductDetailsClientProps {
 }
 
 export default function ProductDetailsClient({ product }: ProductDetailsClientProps) {
-  const { addToCart, openCart } = useCart();
+  const searchParams = useSearchParams();
+  const { addToCart, initiateBuyNow, openCart } = useCart();
   const isVariable = product.productType === "variable" && (product.variations?.length || 0) > 0;
   const isGrouped = product.productType === "grouped";
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
@@ -286,6 +289,73 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
     } finally {
       setIsAddingToCart(false);
     }
+  };
+
+  const handleBuyNow = () => {
+    if (!inStock) {
+      toast.warning("This item or variation is currently out of stock.");
+      return;
+    }
+
+    const variantLabel =
+      isVariable && Object.keys(selectedAttributes).length > 0
+        ? Object.entries(selectedAttributes)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(", ")
+        : product.unit
+        ? `Unit: ${product.unit}`
+        : undefined;
+
+    const buyItem: Omit<CartItem, "cartItemId" | "quantity"> = {
+      id: product.id,
+      name: product.name,
+      imageUrl: activeImage,
+      variant: variantLabel,
+      variationId: selectedVariation?.id,
+      variationAttributes: selectedVariation ? selectedAttributes : undefined,
+      sku: currentSku,
+      pricingTierId: selectedVariation?.pricingTierId || product.pricingTierId,
+      pricingTierName: selectedVariation?.pricingTierName || product.pricingTierName,
+      pricingTiers: activeTiers,
+      capacity: selectedVariation?.capacity !== undefined ? Number(selectedVariation.capacity) : undefined,
+      capacityUnit: selectedVariation?.capacityUnit || product.volumeUnit || product.unit,
+      volumeDiscountThreshold: product.volumeDiscountThreshold,
+      volumeDiscountPercentage: product.volumeDiscountPercentage,
+      volumeUnit: product.volumeUnit || product.unit,
+      pointsPerUnit:
+        selectedVariation?.pointsPerUnit !== undefined && selectedVariation.pointsPerUnit !== null
+          ? Number(selectedVariation.pointsPerUnit)
+          : product.pointsPerUnit !== undefined && product.pointsPerUnit !== null
+          ? Number(product.pointsPerUnit)
+          : undefined,
+      pointsThreshold:
+        selectedVariation?.pointsThreshold !== undefined && selectedVariation.pointsThreshold !== null
+          ? Number(selectedVariation.pointsThreshold)
+          : product.pointsThreshold !== undefined && product.pointsThreshold !== null
+          ? Number(product.pointsThreshold)
+          : undefined,
+      pointsDiscountPercentage:
+        selectedVariation?.pointsDiscountPercentage !== undefined && selectedVariation.pointsDiscountPercentage !== null
+          ? Number(selectedVariation.pointsDiscountPercentage)
+          : product.pointsDiscountPercentage !== undefined && product.pointsDiscountPercentage !== null
+          ? Number(product.pointsDiscountPercentage)
+          : undefined,
+      isPointsEligible:
+        selectedVariation?.isPointsEligible !== undefined
+          ? selectedVariation.isPointsEligible
+          : product.isPointsEligible,
+      priceData: {
+        price: basePrice,
+        discountedPrice: salePrice,
+        currency: "NGN",
+        formatted: {
+          price: formatCurrency("NGN", basePrice),
+          discountedPrice: salePrice ? formatCurrency("NGN", salePrice) : undefined,
+        },
+      },
+    };
+
+    initiateBuyNow(buyItem, quantity);
   };
 
   // WhatsApp Sales Inquiry link
@@ -713,30 +783,41 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
               </div>
 
               {/* Action CTAs */}
-              <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-2">
+              <div className="space-y-2.5 pt-2">
                 <Button
-                  onClick={handleAddToCart}
-                  disabled={isAddingToCart}
-                  className="flex-1 h-11 sm:h-12 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-md shadow-orange-600/20 text-xs sm:text-sm gap-2 transition-all cursor-pointer"
+                  onClick={handleBuyNow}
+                  className="w-full h-12 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-black rounded-xl shadow-lg shadow-orange-600/25 text-sm gap-2 transition-all cursor-pointer flex items-center justify-center"
                 >
-                  <ShoppingCart size={16} />
-                  {isAddingToCart ? "Adding to Cart..." : `Add ${quantity} to Cart`}
+                  <Zap size={18} className="fill-current" />
+                  <span>Buy Now • Pay Immediately ({formatCurrency("NGN", effectiveTotal)})</span>
                 </Button>
 
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1"
-                >
+                <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
                   <Button
+                    onClick={handleAddToCart}
+                    disabled={isAddingToCart}
                     variant="outline"
-                    className="w-full h-11 sm:h-12 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs sm:text-sm gap-2 cursor-pointer"
+                    className="flex-1 h-11 sm:h-12 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs sm:text-sm gap-2 transition-all cursor-pointer"
                   >
-                    <PhoneCall size={16} className="text-emerald-600" />
-                    <span>WhatsApp Order</span>
+                    <ShoppingCart size={16} />
+                    {isAddingToCart ? "Adding to Cart..." : `Add ${quantity} to Cart`}
                   </Button>
-                </a>
+
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1"
+                  >
+                    <Button
+                      variant="outline"
+                      className="w-full h-11 sm:h-12 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold rounded-xl text-xs sm:text-sm gap-2 cursor-pointer"
+                    >
+                      <PhoneCall size={16} className="text-emerald-600" />
+                      <span>WhatsApp Order</span>
+                    </Button>
+                  </a>
+                </div>
               </div>
 
               {/* Wholesale RFQ Quote Trigger */}
