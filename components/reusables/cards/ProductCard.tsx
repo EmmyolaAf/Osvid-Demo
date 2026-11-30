@@ -79,26 +79,20 @@ export default function ProductCard({
 
   const mainImage = product.imageUrl || product.image || "/images/placeholder.webp";
   const isVariableProduct =
-    product.productType === "variable" ||
-    (Array.isArray(product.variations) && product.variations.length > 0) ||
-    (Array.isArray((product as any).attributes) && (product as any).attributes.length > 0);
+    product.productType === "variable" &&
+    ((Array.isArray(product.variations) && product.variations.length > 0) ||
+      (Array.isArray((product as any).attributes) &&
+        (product as any).attributes.length > 0 &&
+        (product as any).attributes.some((a: any) => Array.isArray(a.values) && a.values.length > 0)));
 
-  const ptsPerUnit = Number(product.pointsPerUnit) || 1;
-  const wholesaleKickInPoints =
-    product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
-      ? Number(product.pointsThreshold)
-      : product.volumeDiscountThreshold !== undefined && Number(product.volumeDiscountThreshold) > 0
-      ? Number(product.volumeDiscountThreshold)
-      : product.pricingTiers && product.pricingTiers.length > 0
-      ? Number(product.pricingTiers[0].minQuantity)
-      : 10;
+  const hasAssignedPoints =
+    Boolean(product.isPointsEligible !== false) &&
+    ((product.pointsPerUnit !== undefined && Number(product.pointsPerUnit) > 0) ||
+      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0));
 
-  const wholesaleDiscountPct =
-    product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
-      ? Number(product.pointsDiscountPercentage)
-      : product.volumeDiscountPercentage !== undefined && Number(product.volumeDiscountPercentage) > 0
-      ? Number(product.volumeDiscountPercentage)
-      : product.pricingTiers?.[0]?.discountPercentage || 10;
+  const ptsPerUnit = hasAssignedPoints && product.pointsPerUnit ? Number(product.pointsPerUnit) : 0;
+  const wholesaleKickInPoints = hasAssignedPoints && product.pointsThreshold ? Number(product.pointsThreshold) : 0;
+  const wholesaleDiscountPct = hasAssignedPoints && product.pointsDiscountPercentage ? Number(product.pointsDiscountPercentage) : 0;
 
   // Determine effective display price
   let displayPrice = product.price;
@@ -513,18 +507,15 @@ export default function ProductCard({
             </span>
           </div>
 
-          {/* Wholesale Points Notice for Simple Products */}
-          {!isVariableProduct && (
-            <div className="p-2 rounded-xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/90 text-amber-950 text-xs space-y-0.5">
-              <div className="flex items-center gap-1.5 font-bold text-[11px] text-amber-900">
-                <Sparkles size={12} className="text-amber-600 shrink-0" />
-                <span>
-                  Wholesale points start calculating at <strong>{wholesaleKickInPoints} {product.pointsThreshold ? "pts" : (product.volumeUnit || "units")}</strong>
-                </span>
-              </div>
-              <p className="text-[10px] text-amber-800/80 font-medium">
-                Earns {ptsPerUnit} pts/unit • Unlock {wholesaleDiscountPct}% wholesale discount on qualification
-              </p>
+          {/* Subtle highlighted points write-up ONLY if points actually assigned by admin */}
+          {hasAssignedPoints && (ptsPerUnit > 0 || wholesaleKickInPoints > 0) && (
+            <div className="text-[11px] font-medium text-amber-900 bg-amber-50/70 border border-amber-200/60 px-2.5 py-1 rounded-lg">
+              {ptsPerUnit > 0 && `Earns ${ptsPerUnit} points/unit.`}
+              {wholesaleKickInPoints > 0 && wholesaleDiscountPct > 0
+                ? ` Buy ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} to get ${wholesaleDiscountPct}% discount (${wholesaleKickInPoints} pts).`
+                : wholesaleKickInPoints > 0
+                ? ` Wholesale discount starts at ${wholesaleKickInPoints} points.`
+                : ""}
             </div>
           )}
 

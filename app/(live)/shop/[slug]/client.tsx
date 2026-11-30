@@ -46,9 +46,11 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   const searchParams = useSearchParams();
   const { addToCart, initiateBuyNow, openCart } = useCart();
   const isVariable =
-    product.productType === "variable" ||
-    (Array.isArray(product.variations) && product.variations.length > 0) ||
-    (Array.isArray(product.attributes) && product.attributes.length > 0);
+    product.productType === "variable" &&
+    ((Array.isArray(product.variations) && product.variations.length > 0) ||
+      (Array.isArray(product.attributes) &&
+        product.attributes.length > 0 &&
+        product.attributes.some((a) => Array.isArray(a.values) && a.values.length > 0)));
   const isGrouped = product.productType === "grouped";
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
 
@@ -128,34 +130,36 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   const isVolumeThresholdMet =
     volumeDiscountThreshold > 0 && currentVolume >= volumeDiscountThreshold && volumeDiscountPercentage > 0;
 
-  // Wholesale Kick-In Threshold & Calculation for Simple and Variable Products
-  const wholesaleKickInThreshold =
-    selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0
-      ? Number(selectedVariation.pointsThreshold)
-      : product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
-      ? Number(product.pointsThreshold)
-      : product.volumeDiscountThreshold !== undefined && Number(product.volumeDiscountThreshold) > 0
-      ? Number(product.volumeDiscountThreshold)
-      : product.pricingTiers && product.pricingTiers.length > 0
-      ? Number(product.pricingTiers[0].minQuantity)
-      : 10;
+  // Wholesale Points Check - strictly only if assigned, NO made-up numbers!
+  const hasAssignedPoints =
+    Boolean(product.isPointsEligible !== false) &&
+    ((selectedVariation?.pointsPerUnit !== undefined && Number(selectedVariation.pointsPerUnit) > 0) ||
+      (product.pointsPerUnit !== undefined && Number(product.pointsPerUnit) > 0) ||
+      (selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0) ||
+      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0));
 
-  const ptsPerUnit =
-    Number(selectedVariation?.pointsPerUnit) ||
-    Number(product.pointsPerUnit) ||
-    1;
+  const wholesaleKickInThreshold = hasAssignedPoints
+    ? (selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0
+        ? Number(selectedVariation.pointsThreshold)
+        : product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
+        ? Number(product.pointsThreshold)
+        : 0)
+    : 0;
 
-  const currentEarnedPoints = Math.round(ptsPerUnit * quantity * 100) / 100;
-  const isPointsThresholdMet = currentEarnedPoints >= wholesaleKickInThreshold;
+  const ptsPerUnit = hasAssignedPoints
+    ? (Number(selectedVariation?.pointsPerUnit) || Number(product.pointsPerUnit) || 0)
+    : 0;
 
-  const wholesaleDiscountPct =
-    selectedVariation?.pointsDiscountPercentage !== undefined && Number(selectedVariation.pointsDiscountPercentage) > 0
-      ? Number(selectedVariation.pointsDiscountPercentage)
-      : product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
-      ? Number(product.pointsDiscountPercentage)
-      : product.volumeDiscountPercentage !== undefined && Number(product.volumeDiscountPercentage) > 0
-      ? Number(product.volumeDiscountPercentage)
-      : product.pricingTiers?.[0]?.discountPercentage || 10;
+  const currentEarnedPoints = ptsPerUnit > 0 ? Math.round(ptsPerUnit * quantity * 100) / 100 : 0;
+  const isPointsThresholdMet = wholesaleKickInThreshold > 0 && currentEarnedPoints >= wholesaleKickInThreshold;
+
+  const wholesaleDiscountPct = hasAssignedPoints
+    ? (selectedVariation?.pointsDiscountPercentage !== undefined && Number(selectedVariation.pointsDiscountPercentage) > 0
+        ? Number(selectedVariation.pointsDiscountPercentage)
+        : product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
+        ? Number(product.pointsDiscountPercentage)
+        : 0)
+    : 0;
 
   // Active pricing tier calculation
   const activePricingTier = useMemo(() => {
@@ -623,23 +627,13 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
               </div>
             )}
 
-            {/* Commercial Points & Qualification Callout */}
-            {((selectedVariation?.pointsPerUnit ?? product.pointsPerUnit) !== undefined &&
-              Number(selectedVariation?.pointsPerUnit ?? product.pointsPerUnit) > 0) && (
-              <div className="pt-2.5 border-t border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-1.5 text-amber-300">
-                  <Sparkles size={14} className="text-amber-400 shrink-0" />
-                  <span>
-                    <strong>Commercial Resale Value:</strong> Earns{" "}
-                    <strong>
-                      {selectedVariation?.pointsPerUnit ?? product.pointsPerUnit} pts/unit
-                    </strong>{" "}
-                    ({(((Number(selectedVariation?.pointsPerUnit ?? product.pointsPerUnit) || 0) * quantity)).toFixed(1)} pts total)
-                  </span>
-                </div>
-                {(selectedVariation?.pointsThreshold ?? product.pointsThreshold) && (
-                  <span className="text-[10px] font-bold text-amber-200 bg-amber-400/20 px-2 py-0.5 rounded-full w-fit">
-                    {(selectedVariation?.pointsDiscountPercentage ?? product.pointsDiscountPercentage) || 0}% off at {selectedVariation?.pointsThreshold ?? product.pointsThreshold} pts
+            {/* Commercial Points Highlight ONLY if assigned */}
+            {hasAssignedPoints && ptsPerUnit > 0 && (
+              <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-xs text-amber-300">
+                <span>Earns {ptsPerUnit} points per unit</span>
+                {wholesaleKickInThreshold > 0 && wholesaleDiscountPct > 0 && (
+                  <span className="text-[11px] text-amber-200 bg-amber-400/20 px-2 py-0.5 rounded-full">
+                    {wholesaleDiscountPct}% off at {wholesaleKickInThreshold} pts
                   </span>
                 )}
               </div>
@@ -746,112 +740,22 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
             </div>
           )}
 
-          {/* Dedicated Wholesale Points & Commercial Tier Qualification Card (Particularly for Non-Variable Products) */}
-          {!isVariable && (
-            <div className="p-5 rounded-3xl bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-amber-500/10 border-2 border-amber-400/60 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="p-2 rounded-xl bg-amber-500 text-white shadow-sm">
-                    <Sparkles size={16} />
-                  </span>
-                  <div>
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                      Commercial Wholesale Points Program
-                    </h4>
-                    <p className="text-[11px] font-semibold text-slate-600">
-                      Earn reward points on every unit toward direct wholesale pricing
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-black text-amber-900 bg-amber-200/80 px-3 py-1 rounded-full border border-amber-300">
-                  Starts at {wholesaleKickInThreshold} Points
+          {/* Subtle highlighted wholesale points write-up ONLY if points are actually assigned */}
+          {hasAssignedPoints && (ptsPerUnit > 0 || wholesaleKickInThreshold > 0) && (
+            <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/60 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                {ptsPerUnit > 0 && `Earns ${ptsPerUnit} points per unit.`}
+                {wholesaleKickInThreshold > 0 && wholesaleDiscountPct > 0
+                  ? ` Buy ${Math.ceil(wholesaleKickInThreshold / (ptsPerUnit || 1))} ${product.unit || "units"} to get ${wholesaleDiscountPct}% discount (${wholesaleKickInThreshold} points).`
+                  : wholesaleKickInThreshold > 0
+                  ? ` Wholesale discount activates at ${wholesaleKickInThreshold} points.`
+                  : ""}
+              </span>
+              {isPointsThresholdMet && (
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                  Wholesale discount active!
                 </span>
-              </div>
-
-              {/* Explanatory callout: at what point wholesale points start to kick in */}
-              <div className="bg-white/90 backdrop-blur-xs p-3.5 rounded-2xl border border-amber-200/80 space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-700">
-                    Wholesale points start to calculate at:{" "}
-                    <strong className="text-amber-900 font-extrabold">
-                      {wholesaleKickInThreshold} points
-                    </strong>{" "}
-                    ({ptsPerUnit} pt{ptsPerUnit > 1 ? "s" : ""} per {product.unit || "unit"})
-                  </span>
-                  <span className="font-extrabold text-orange-600 text-xs">
-                    Current Order: {currentEarnedPoints} points ({quantity} {product.unit || "units"})
-                  </span>
-                </div>
-
-                {/* Live Progress Bar to Wholesale Kick-in Threshold */}
-                <div className="space-y-1">
-                  <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-500 rounded-full ${
-                        isPointsThresholdMet
-                          ? "bg-gradient-to-r from-emerald-500 to-teal-500"
-                          : "bg-gradient-to-r from-amber-500 to-orange-500"
-                      }`}
-                      style={{
-                        width: `${Math.min(100, Math.round((currentEarnedPoints / wholesaleKickInThreshold) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[11px] font-bold text-slate-500 pt-0.5">
-                    <span>0 pts</span>
-                    <span className="text-amber-800">
-                      {isPointsThresholdMet
-                        ? "Wholesale Tier Qualified!"
-                        : `${Math.max(0, Math.round((wholesaleKickInThreshold - currentEarnedPoints) * 10) / 10)} pts to qualify`}
-                    </span>
-                    <span>{wholesaleKickInThreshold} pts (Wholesale Kick-in)</span>
-                  </div>
-                </div>
-
-                {/* Qualification Notification */}
-                {isPointsThresholdMet ? (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                    <span>
-                      Wholesale threshold met! You unlocked {wholesaleDiscountPct}% wholesale discount on this order.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-[11px] text-amber-900 flex items-center justify-between">
-                    <span>
-                      Order <strong>{Math.ceil((wholesaleKickInThreshold - currentEarnedPoints) / ptsPerUnit)}</strong> more {product.unit || "units"} to reach the {wholesaleKickInThreshold}-point wholesale threshold!
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setQuantity(Math.ceil(wholesaleKickInThreshold / ptsPerUnit))}
-                      className="ml-2 font-black text-orange-700 underline hover:text-orange-800 shrink-0"
-                    >
-                      Set to {Math.ceil(wholesaleKickInThreshold / ptsPerUnit)} units
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Wholesale Tier Ladder ("and so on and so forth like that") */}
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 block">
-                  Wholesale Points Tier Ladder
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
-                    <div className="font-bold">Tier 1: Kick-in ({wholesaleKickInThreshold} pts)</div>
-                    <div className="text-[11px] text-orange-600 font-black">{wholesaleDiscountPct}% Wholesale Discount</div>
-                  </div>
-                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold * 2.5 ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
-                    <div className="font-bold">Tier 2: Bulk ({(wholesaleKickInThreshold * 2.5).toFixed(0)} pts)</div>
-                    <div className="text-[11px] text-orange-600 font-black">+{Math.round(wholesaleDiscountPct * 1.25)}% Bulk Rebate</div>
-                  </div>
-                  <div className={`p-2.5 rounded-xl border text-xs ${currentEarnedPoints >= wholesaleKickInThreshold * 5 ? "bg-amber-100/80 border-amber-400 font-extrabold text-amber-950" : "bg-white/80 border-slate-200 text-slate-700"}`}>
-                    <div className="font-bold">Tier 3: Partner ({(wholesaleKickInThreshold * 5).toFixed(0)} pts)</div>
-                    <div className="text-[11px] text-orange-600 font-black">Contractor Distributor Rates</div>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           )}
 
