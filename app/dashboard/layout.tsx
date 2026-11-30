@@ -161,6 +161,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               allowed: isAdmin || Boolean(perms?.canManageProducts) || Boolean(perms?.canManageInventory),
             },
             {
+              title: "Services",
+              href: "/dashboard/services",
+              icon: Briefcase,
+              allowed: isAdmin || Boolean(perms?.canManageProducts) || Boolean(perms?.canManageWebsite),
+            },
+            {
               title: "Product Reviews",
               href: "/dashboard/reviews",
               icon: Star,

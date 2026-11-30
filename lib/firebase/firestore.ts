@@ -19,6 +19,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { auth, db } from "./client";
+import { Service } from "@/types";
 import {
   UserProfile,
   UserRole,
@@ -2349,4 +2350,122 @@ export function subscribeToUserOrders(
       if (onError) onError(err);
     }
   );
+}
+
+// ============================================================================
+// SERVICES MANAGEMENT
+// ============================================================================
+
+export function subscribeToServices(
+  callback: (services: Service[]) => void,
+  onError?: (err: any) => void
+): () => void {
+  const q = query(collection(db, "services"), orderBy("priority", "asc"));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const services = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          _id: d.id,
+          id: d.id,
+          title: (data.title || "").replace(/—/g, "-"),
+          slug: data.slug || d.id,
+          description: (data.description || "").replace(/—/g, "-"),
+          shortDescription: (data.shortDescription || "").replace(/—/g, "-"),
+          image: data.image || data.imageUrl || "/images/placeholder.webp",
+          priority: Number(data.priority) || 1,
+          isActive: data.isActive !== false,
+          published: data.isActive !== false,
+          isPublished: data.isActive !== false,
+          features: Array.isArray(data.features) ? data.features : [],
+          createdAt: data.createdAt || new Date().toISOString(),
+          updatedAt: data.updatedAt || new Date().toISOString(),
+        };
+      }) as Service[];
+      callback(services);
+    },
+    (err) => {
+      console.warn("Real-time services subscription error:", err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveServiceToDb(
+  serviceData: {
+    id?: string;
+    _id?: string;
+    title: string;
+    slug?: string;
+    description: string;
+    shortDescription?: string;
+    image?: string;
+    priority?: number;
+    isActive?: boolean;
+    features?: string[];
+  }
+): Promise<{ success: boolean; id?: string; error?: string }> {
+  try {
+    const rawId = serviceData.id || serviceData._id;
+    const generatedSlug = (serviceData.slug || serviceData.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "")).trim();
+    const serviceId = rawId || `srv_${generatedSlug || Date.now()}`;
+    const docRef = doc(collection(db, "services"), serviceId);
+
+    const cleanData = cleanFirestoreData({
+      title: serviceData.title.trim().replace(/—/g, "-"),
+      slug: generatedSlug,
+      description: serviceData.description.trim().replace(/—/g, "-"),
+      shortDescription: (serviceData.shortDescription || "").trim().replace(/—/g, "-"),
+      image: serviceData.image || "/images/placeholder.webp",
+      priority: Number(serviceData.priority) || 1,
+      isActive: serviceData.isActive !== false,
+      published: serviceData.isActive !== false,
+      isPublished: serviceData.isActive !== false,
+      features: Array.isArray(serviceData.features) ? serviceData.features.map((f) => f.trim()).filter(Boolean) : [],
+      updatedAt: new Date().toISOString(),
+    });
+
+    const existingSnap = await getDoc(docRef);
+    if (!existingSnap.exists()) {
+      (cleanData as any).createdAt = new Date().toISOString();
+    }
+
+    await setDoc(docRef, cleanData, { merge: true });
+    return { success: true, id: serviceId };
+  } catch (err: any) {
+    console.error("Save service to DB error:", err);
+    return { success: false, error: err?.message || "Failed to save service." };
+  }
+}
+
+export async function deleteServiceFromDb(
+  serviceId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await deleteDoc(doc(collection(db, "services"), serviceId));
+    return { success: true };
+  } catch (err: any) {
+    console.error("Delete service error:", err);
+    return { success: false, error: err?.message || "Failed to delete service." };
+  }
+}
+
+export async function toggleServiceStatusInDb(
+  serviceId: string,
+  currentStatus: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const docRef = doc(collection(db, "services"), serviceId);
+    await updateDoc(docRef, {
+      isActive: !currentStatus,
+      published: !currentStatus,
+      isPublished: !currentStatus,
+      updatedAt: new Date().toISOString(),
+    });
+    return { success: true };
+  } catch (err: any) {
+    console.error("Toggle service status error:", err);
+    return { success: false, error: err?.message || "Failed to toggle service status." };
+  }
 }

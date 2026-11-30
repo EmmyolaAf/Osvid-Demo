@@ -54,7 +54,7 @@ export function validateMediaFile(file: File): { valid: boolean; error?: string 
  * Strictly prevents path traversal and user-controlled path injection.
  */
 export function generateManagedStoragePath(
-  category: "products" | "categories" | "blog" | "site",
+  category: "products" | "categories" | "services" | "blog" | "site",
   originalFileName: string
 ): string {
   // Strip any directory traversal attempts from filename
@@ -140,7 +140,7 @@ export function isOwnedStorageUrl(url?: string | null, expectedBucket: string = 
  */
 export async function uploadCatalogueImage(
   file: File,
-  folder: "products" | "categories",
+  folder: "products" | "categories" | "services",
   onProgress?: UploadProgressCallback
 ): Promise<StorageUploadResult> {
   const validation = validateMediaFile(file);

@@ -117,12 +117,19 @@ export interface AugmentedCart {
 
 export interface Service {
   _id: string;
+  id?: string;
   title: string;
   slug: string;
   description: string;
+  shortDescription?: string;
   image?: string;
+  priority?: number;
+  isActive?: boolean;
+  published?: boolean;
+  isPublished?: boolean;
+  features?: string[];
   createdAt?: string;
-  // ...add other fields as needed
+  updatedAt?: string;
 }
 
 export interface TeamMember {

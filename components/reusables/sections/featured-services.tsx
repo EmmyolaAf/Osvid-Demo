@@ -7,6 +7,7 @@ import ServiceCategoryCard from "../cards/ServiceCategoryCard";
 import { Service } from "@/types";
 import { useSwipeable } from "react-swipeable";
 import { useWindowSize } from "@/hooks/useWindowSize"; // Custom hook for window size
+import { subscribeToServices } from "@/lib/firebase/firestore";
 
 // Improved chunking function with type safety
 function chunkArray<T>(array: T[], size: number): T[][] {
@@ -44,7 +45,7 @@ const BREAKPOINTS = {
 };
 
 export default function FeaturedServicesSection({
-  services,
+  services: initialServices,
   title = "Featured Services",
   description = "Explore our top services",
 }: {
@@ -52,6 +53,17 @@ export default function FeaturedServicesSection({
   title?: string;
   description?: string;
 }) {
+  const [services, setServices] = useState<Service[]>(initialServices);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToServices((realtimeList) => {
+      if (realtimeList && realtimeList.length > 0) {
+        setServices(realtimeList.filter((s) => s.isActive !== false));
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);

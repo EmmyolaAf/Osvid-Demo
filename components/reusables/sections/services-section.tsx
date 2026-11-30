@@ -1,15 +1,24 @@
 // components/reusables/sections/services-section.tsx
 "use client"; // This component remains a client component if ServiceCategoryCard or other parts use client-side features
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import ServiceCategoryCard from "../cards/ServiceCategoryCard"; // Make sure this path is correct
 import Image from "next/image"; // Keep this import for the second background image
 import { Service } from "@/types"; // Assuming Service type is defined
-// import { motion } from "framer-motion"; // Removed, as its variants were specific to the old hero
 import PageHeader from "../PageHeader"; // Import PageHeader
+import { subscribeToServices } from "@/lib/firebase/firestore";
 
-export default function ServicesSection({ services }: { services: Service[] }) {
-  // Removed textVariants as it was specific to the old hero section's animation
+export default function ServicesSection({ services: initialServices }: { services: Service[] }) {
+  const [services, setServices] = useState<Service[]>(initialServices);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToServices((realtimeList) => {
+      if (realtimeList && realtimeList.length > 0) {
+        setServices(realtimeList.filter((s) => s.isActive !== false));
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   return (
     <>

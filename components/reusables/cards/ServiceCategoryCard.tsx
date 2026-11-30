@@ -19,9 +19,12 @@ export default function ServiceCategoryCard({
   service,
   className = "",
 }: ServiceCategoryCardProps) {
-  const cardDescription = stripHtmlTags(service.description)
-    .replace(/—/g, " - ")
-    .replace(/\s*\*\s*/g, " • ");
+  const rawDesc = service.shortDescription || service.description || "";
+  const cardDescription = stripHtmlTags(rawDesc)
+    .replace(/—/g, "")
+    .replace(/\s*\*\s*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   const animationDelay = index * 0.1;
 
   return (
