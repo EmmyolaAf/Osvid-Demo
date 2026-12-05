@@ -36,7 +36,7 @@ export default function ServicesSection({ services: initialServices }: { service
             href: "/services", // Adjust the href if your services page has a different path
           },
         ]}
-        // Reusing the background image from the old hero for consistency
+      // Reusing the background image from the old hero for consistency
       />
 
       {/* Main Services Content Section */}

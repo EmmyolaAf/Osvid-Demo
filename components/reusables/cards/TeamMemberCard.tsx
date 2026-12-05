@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 
 export default function TeamMemberCard({ name, role, imageUrl }: TeamMember) {
   // Fallback for imageUrl if it's not provided
-  const finalImageUrl = imageUrl || "/images/team-placeholder.jpg";
+  const finalImageUrl = imageUrl || "/images/placeholder.webp";
 
   return (
     <motion.div
@@ -26,7 +26,7 @@ export default function TeamMemberCard({ name, role, imageUrl }: TeamMember) {
           alt={`Portrait of ${name}, ${role} at OSVID`}
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-          className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-105"
+          className="object-cover object-top w-full h-full transition-transform duration-500 group-hover:scale-105"
           quality={90} // Higher quality for team photos
           priority={false}
         />

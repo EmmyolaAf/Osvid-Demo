@@ -202,14 +202,26 @@ h4 {
   }
 }
 
-/* Hide scrollbars completely for all sliding drawers, sidebars, and menus */
-.no-scrollbar::-webkit-scrollbar {
+/* Hide scrollbars completely for all sliding drawers, sidebars, menus, and popups */
+.no-scrollbar::-webkit-scrollbar,
+[data-slot="dialog-content"]::-webkit-scrollbar,
+[data-slot="dialog-content"] *::-webkit-scrollbar,
+[data-slot="sheet-content"]::-webkit-scrollbar,
+[data-slot="sheet-content"] *::-webkit-scrollbar,
+.popup-modal-container::-webkit-scrollbar,
+.popup-modal-container *::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
 }
 
-.no-scrollbar {
+.no-scrollbar,
+[data-slot="dialog-content"],
+[data-slot="dialog-content"] *,
+[data-slot="sheet-content"],
+[data-slot="sheet-content"] *,
+.popup-modal-container,
+.popup-modal-container * {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
 }

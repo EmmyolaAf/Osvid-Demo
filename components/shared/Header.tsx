@@ -194,7 +194,7 @@ export default function Header() {
                 type="button"
                 onClick={() => setIsQuoteModalOpen(true)}
                 size="sm"
-                className="h-9 px-4 rounded-lg text-xs sm:text-sm font-semibold bg-osvid-lime hover:bg-[#4d6d03] text-white shadow-sm cursor-pointer transition-colors"
+                className="h-9 px-4 rounded-lg text-xs sm:text-sm font-semibold bg-osvid-orange hover:bg-orange-600 text-white shadow-sm cursor-pointer transition-colors"
               >
                 Get a Quote
               </Button>
@@ -402,7 +402,7 @@ export default function Header() {
                         closeMenu();
                         setIsQuoteModalOpen(true);
                       }}
-                      className="w-full h-10 rounded-lg bg-osvid-lime hover:bg-[#4d6d03] text-white font-semibold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors"
+                      className="w-full h-10 rounded-lg bg-osvid-orange hover:bg-orange-600 text-white font-semibold text-xs sm:text-sm shadow-sm cursor-pointer transition-colors"
                     >
                       Get a Quote
                     </Button>

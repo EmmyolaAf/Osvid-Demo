@@ -79,11 +79,10 @@ export default function NewsletterSection() {
         </Button>
         {message && (
           <div
-            className={`flex items-start gap-2 text-xs font-medium p-2.5 rounded-lg break-words ${
-              status === "success"
-                ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"
-                : "bg-red-950/60 text-red-300 border border-red-500/30"
-            }`}
+            className={`flex items-start gap-2 text-xs font-medium p-2.5 rounded-lg break-words ${status === "success"
+              ? "bg-emerald-950/60 text-emerald-300 border border-emerald-500/30"
+              : "bg-red-950/60 text-red-300 border border-red-500/30"
+              }`}
           >
             {status === "success" ? (
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400 mt-0.5" />

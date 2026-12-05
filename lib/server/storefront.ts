@@ -717,24 +717,19 @@ export async function getServerTeamMembers(): Promise<StorefrontResult<TeamMembe
     // Default static team members if collection is not yet populated
     const defaultMembers: TeamMember[] = [
       {
-        name: "Engr. Osvid Alabi",
-        role: "Managing Director & Chief Chemist",
-        imageUrl: "/images/team-1.webp",
+        name: "Prch. David N. Osuji",
+        role: "CEO",
+        imageUrl: "/images/team/prch-david-osuji.webp",
       },
       {
-        name: "Sarah Adebayo",
-        role: "Head of Quality Assurance & R&D",
-        imageUrl: "/images/team-placeholder.jpg",
+        name: "Raymond Ezeala",
+        role: "Operation Manager",
+        imageUrl: "/images/team/raymond-ezeala.webp",
       },
       {
-        name: "Michael Okonkwo",
-        role: "Lead Field Applications Engineer",
-        imageUrl: "/images/team-placeholder.jpg",
-      },
-      {
-        name: "Grace Ekwueme",
-        role: "Client Technical Support Manager",
-        imageUrl: "/images/team-placeholder.jpg",
+        name: "Oscar Isong",
+        role: "Special Adviser To The CEO",
+        imageUrl: "/images/team/oscar-isong.webp",
       },
     ];
 
@@ -742,8 +737,24 @@ export async function getServerTeamMembers(): Promise<StorefrontResult<TeamMembe
   } catch (error: any) {
     console.error("Server Firestore getTeamMembers error:", error);
     return {
-      success: false,
-      error: "Unable to load team members right now.",
+      success: true,
+      data: [
+        {
+          name: "Prch. David N. Osuji",
+          role: "CEO",
+          imageUrl: "/images/team/prch-david-osuji.webp",
+        },
+        {
+          name: "Raymond Ezeala",
+          role: "Operation Manager",
+          imageUrl: "/images/team/raymond-ezeala.webp",
+        },
+        {
+          name: "Oscar Isong",
+          role: "Special Adviser To The CEO",
+          imageUrl: "/images/team/oscar-isong.webp",
+        },
+      ],
     };
   }
 }
