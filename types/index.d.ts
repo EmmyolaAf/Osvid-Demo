@@ -123,11 +123,14 @@ export interface Service {
   description: string;
   shortDescription?: string;
   image?: string;
+  galleryImages?: string[];
   priority?: number;
   isActive?: boolean;
   published?: boolean;
   isPublished?: boolean;
   features?: string[];
+  processSteps?: Array<{ title: string; description: string }>;
+  specifications?: Array<{ label: string; value: string }>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -160,6 +163,7 @@ export interface BlogPost {
   excerpt?: string;
   content: string | { richText?: any[]; nodes?: any[]; documentStyle?: any };
   featuredImage?: string;
+  galleryImages?: string[];
   publishDate?: string | Date;
   scheduledPublishDate?: string;
   isActive?: boolean;

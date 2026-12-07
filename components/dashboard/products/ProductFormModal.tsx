@@ -248,12 +248,12 @@ export function ProductFormModal({
       stockQuantity: parseInt(stockQuantity, 10) || 50,
       stockStatus: "in_stock",
       manageStock: true,
-      pointsPerUnit: pointsPerUnit ? parseFloat(pointsPerUnit) : 0.2,
-      pointsThreshold: pointsThreshold ? parseFloat(pointsThreshold) : 10,
+      pointsPerUnit: pointsPerUnit ? parseFloat(pointsPerUnit) : undefined,
+      pointsThreshold: pointsThreshold ? parseFloat(pointsThreshold) : undefined,
       pointsDiscountPercentage: pointsDiscountPercentage
         ? parseFloat(pointsDiscountPercentage)
-        : 10,
-      isPointsEligible: true,
+        : undefined,
+      isPointsEligible,
       description: newVarDescription.trim() || undefined,
     };
 

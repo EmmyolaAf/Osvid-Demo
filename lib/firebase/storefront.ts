@@ -25,14 +25,20 @@ import {
   TeamMember,
 } from "@/types";
 import { services as defaultServices } from "@/data/services";
+import { defaultBlogPosts } from "@/data/blogs";
 
 function getLocalServices(): Service[] {
   return defaultServices.map((s) => ({
     _id: `srv_${s.id}`,
     title: (s.title || "").replace(/—/g, "-"),
     slug: s.slug || `service-${s.id}`,
+    shortDescription: s.shortDescription ? s.shortDescription.replace(/—/g, "-") : undefined,
     description: (s.description || "").replace(/—/g, "-"),
     image: s.image || "/images/placeholder.webp",
+    galleryImages: Array.isArray(s.galleryImages) ? s.galleryImages : undefined,
+    features: Array.isArray(s.features) ? s.features : undefined,
+    processSteps: Array.isArray(s.processSteps) ? s.processSteps : undefined,
+    specifications: Array.isArray(s.specifications) ? s.specifications : undefined,
     createdAt: new Date().toISOString(),
   }));
 }
@@ -397,10 +403,13 @@ export async function getBlogPosts(): Promise<StorefrontResult<BlogPost[]>> {
         excerpt: data.excerpt || "",
         content: data.content || "",
         featuredImage: data.featuredImage || "/images/placeholder.webp",
+        galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
         publishDate: data.publishDate || data.createdAt || new Date().toISOString(),
+        readTime: Number(data.readTime) || undefined,
         author: {
           name: data.author?.name || "OSVID Technical Team",
           avatar: data.author?.avatar || undefined,
+          role: data.author?.role || undefined,
         },
         category: data.category || "Chemical Applications",
         tags: Array.isArray(data.tags) ? data.tags : [],
@@ -408,12 +417,12 @@ export async function getBlogPosts(): Promise<StorefrontResult<BlogPost[]>> {
       };
     });
 
-    return { success: true, data: posts };
+    return { success: true, data: posts.length > 0 ? posts : defaultBlogPosts };
   } catch (error: any) {
-    console.error("Firestore getBlogPosts error:", error);
+    console.warn("Firestore getBlogPosts fallback to local:", error);
     return {
-      success: false,
-      error: error?.message || "Failed to fetch blog posts.",
+      success: true,
+      data: defaultBlogPosts,
     };
   }
 }

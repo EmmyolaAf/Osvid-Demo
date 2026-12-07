@@ -42,11 +42,13 @@ interface BlogFormModalProps {
     excerpt?: string;
     content: string;
     featuredImage?: string;
+    galleryImages?: string[];
     category?: string;
     tags?: string[];
     author?: {
       name: string;
       avatar?: string;
+      role?: string;
     };
     readTime?: string;
     isActive?: boolean;
@@ -56,11 +58,13 @@ interface BlogFormModalProps {
 }
 
 const CATEGORY_OPTIONS = [
-  "Chemical Applications",
+  "Industrial Flooring",
+  "Construction & Utility",
   "Surface Coating & Finishing",
   "Epoxy Flooring Systems",
+  "Adhesives & Sealants",
   "Industrial Maintenance",
-  "Custom Chemical Formulation",
+  "Custom Formulation",
   "Safety & Compliance",
   "General Industry Insights",
 ];
@@ -79,8 +83,12 @@ export default function BlogFormModal({
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [featuredImage, setFeaturedImage] = useState("");
-  const [category, setCategory] = useState("Chemical Applications");
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryUrlInput, setGalleryUrlInput] = useState("");
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
+  const [category, setCategory] = useState("Industrial Flooring");
   const [authorName, setAuthorName] = useState("OSVID Technical Team");
+  const [authorRole, setAuthorRole] = useState("Surface & Industrial Engineering");
   const [readTime, setReadTime] = useState("4 min read");
   const [isActive, setIsActive] = useState(true);
 
@@ -110,8 +118,10 @@ export default function BlogFormModal({
           : JSON.stringify(blogToEdit.content, null, 2)
       );
       setFeaturedImage(blogToEdit.featuredImage || "");
-      setCategory(blogToEdit.category || "Chemical Applications");
+      setGalleryImages(Array.isArray(blogToEdit.galleryImages) ? blogToEdit.galleryImages : []);
+      setCategory(blogToEdit.category || "Industrial Flooring");
       setAuthorName(blogToEdit.author?.name || "OSVID Technical Team");
+      setAuthorRole(blogToEdit.author?.role || "");
       setReadTime(
         blogToEdit.readTime
           ? `${blogToEdit.readTime} min read`
@@ -139,8 +149,11 @@ export default function BlogFormModal({
       setExcerpt("");
       setContent("");
       setFeaturedImage("");
-      setCategory("Chemical Applications");
+      setGalleryImages([]);
+      setGalleryUrlInput("");
+      setCategory("Industrial Flooring");
       setAuthorName("OSVID Technical Team");
+      setAuthorRole("Surface & Industrial Engineering");
       setReadTime("4 min read");
       setIsActive(true);
       setTags([]);
@@ -222,6 +235,66 @@ export default function BlogFormModal({
     }
   };
 
+  const handleGalleryImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const validation = validateMediaFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || "Invalid image file");
+      return;
+    }
+
+    setIsUploadingGallery(true);
+    try {
+      const uploadRes = await uploadCatalogueImage(file, "blog");
+      if (uploadRes.success && uploadRes.downloadUrl) {
+        setGalleryImages((prev) => [...prev, uploadRes.downloadUrl!]);
+        toast.success("Showcase image added to article gallery!");
+      } else {
+        toast.error(uploadRes.error || "Failed to upload gallery image");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("An error occurred during gallery image upload.");
+    } finally {
+      setIsUploadingGallery(false);
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const trimmed = galleryUrlInput.trim();
+    if (!trimmed) return;
+    if (!galleryImages.includes(trimmed)) {
+      setGalleryImages((prev) => [...prev, trimmed]);
+    }
+    setGalleryUrlInput("");
+  };
+
+  const handleInsertStructuredTemplate = () => {
+    const template = `Introduction overview explaining why this technical topic matters for industrial and commercial operations.
+
+1. Core Technical Principles
+Explain the key material or engineering fundamentals here in clear detail.
+
+2. Performance & Application Breakdown
+- Key Advantage 1: Describe measurable strength, durability, or efficiency benefits.
+- Key Advantage 2: Explain installation, curing, or operational considerations.
+- Key Advantage 3: Highlight safety, cost-effectiveness, or lifecycle value.
+
+3. Best Practices & Preparation Guidelines
+Detail step-by-step preparation, environmental checks, and quality control recommendations.
+
+Conclusion:
+Summarize the final specification recommendation and next steps for project engineers or procurement teams.`;
+
+    const nextContent = content.trim() ? `${content.trim()}\n\n${template}` : template;
+    setContent(nextContent);
+    const words = nextContent.trim().split(/\s+/).filter(Boolean).length;
+    setReadTime(`${Math.max(1, Math.ceil(words / 180))} min read`);
+    toast.success("Structured article breakdown template inserted!");
+  };
+
   // Form Submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,10 +330,12 @@ export default function BlogFormModal({
         excerpt: excerpt.trim(),
         content: content.trim(),
         featuredImage: featuredImage.trim(),
+        galleryImages,
         category: category.trim(),
         tags,
         author: {
           name: authorName.trim() || "OSVID Technical Team",
+          role: authorRole.trim() || undefined,
         },
         readTime: readTime.trim() || "4 min read",
         isActive,
@@ -486,8 +561,66 @@ export default function BlogFormModal({
             )}
           </div>
 
+          {/* Additional Showcase / Inline Gallery Images */}
+          <div className="space-y-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-800">
+                Article Showcase Images (Displayed Inside Full Article)
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
+                <Upload size={12} />
+                <span>{isUploadingGallery ? "Uploading..." : "Upload Image"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploadingGallery}
+                  onChange={handleGalleryImageUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={galleryUrlInput}
+                onChange={(e) => setGalleryUrlInput(e.target.value)}
+                placeholder="Or paste additional image URL (https://...)"
+                className="flex-1 h-9 px-3 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+              />
+              <Button
+                type="button"
+                onClick={handleAddGalleryUrl}
+                className="h-9 px-3.5 rounded-xl text-xs font-bold bg-osvid-lime hover:bg-[#4d6d03] text-white cursor-pointer"
+              >
+                <Plus size={14} className="mr-1" /> Add
+              </Button>
+            </div>
+
+            {galleryImages.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                {galleryImages.map((imgUrl, idx) => (
+                  <div
+                    key={`${imgUrl}-${idx}`}
+                    className="relative aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white group"
+                  >
+                    <Image src={imgUrl} alt={`Gallery ${idx + 1}`} fill className="object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setGalleryImages((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
+                      title="Remove gallery image"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Author & Read Time */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <User size={13} className="text-slate-400" />
@@ -498,6 +631,20 @@ export default function BlogFormModal({
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 placeholder="OSVID Technical Team"
+                className="w-full h-10 px-3 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-medium text-slate-900 bg-white"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <Sparkles size={13} className="text-slate-400" />
+                <span>Author Role / Dept</span>
+              </label>
+              <input
+                type="text"
+                value={authorRole}
+                onChange={(e) => setAuthorRole(e.target.value)}
+                placeholder="Surface Engineering Division"
                 className="w-full h-10 px-3 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-medium text-slate-900 bg-white"
               />
             </div>
@@ -567,19 +714,29 @@ export default function BlogFormModal({
           </div>
 
           {/* Article Full Content */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
-              <span>Full Article Content *</span>
-              <span className="text-[11px] text-slate-400 font-normal">
-                Formatted text / paragraphs
-              </span>
-            </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-800">
+                Full Article Content (Detailed Breakdown) *
+              </label>
+              <button
+                type="button"
+                onClick={handleInsertStructuredTemplate}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 text-[11px] font-bold cursor-pointer transition-colors"
+              >
+                <Sparkles size={12} />
+                <span>Insert Structured Breakdown Template</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Tip: Start sections with <code className="bg-slate-100 px-1 rounded">1. Section Title</code>, use <code className="bg-slate-100 px-1 rounded">- bullet</code> for key points, and end with <code className="bg-slate-100 px-1 rounded">Conclusion:</code> for an automatic Table of Contents &amp; callout box.
+            </p>
             <textarea
               required
-              rows={8}
+              rows={12}
               value={content}
               onChange={handleContentChange}
-              placeholder="Write the full body of the article here. Use blank lines between paragraphs..."
+              placeholder="Write the full detailed article here. Use numbered sections (1. Title), bullet points (- Point), and blank lines between paragraphs..."
               className="w-full p-3.5 text-xs font-normal leading-relaxed rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 text-slate-900 bg-white"
             />
           </div>

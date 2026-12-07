@@ -15,7 +15,7 @@ export default function BlogCard({ post }: BlogCardProps) {
   const [isHovered, setIsHovered] = useState(false);
 
   // Fallback for featured image if none is provided
-  const imageUrl = post.featuredImage || "/images/placeholder-blog.jpg";
+  const imageUrl = post.featuredImage || "/images/placeholder.webp";
 
   return (
     <motion.div

@@ -130,36 +130,54 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
   const isVolumeThresholdMet =
     volumeDiscountThreshold > 0 && currentVolume >= volumeDiscountThreshold && volumeDiscountPercentage > 0;
 
+  const anyVariationHasPoints =
+    Array.isArray(product.variations) &&
+    product.variations.some(
+      (v) =>
+        (v.pointsPerUnit !== undefined && Number(v.pointsPerUnit) > 0) ||
+        (v.pointsThreshold !== undefined && Number(v.pointsThreshold) > 0)
+    );
+
   // Wholesale Points Check - strictly only if assigned, NO made-up numbers!
   const hasAssignedPoints =
     Boolean(product.isPointsEligible !== false) &&
     ((selectedVariation?.pointsPerUnit !== undefined && Number(selectedVariation.pointsPerUnit) > 0) ||
       (product.pointsPerUnit !== undefined && Number(product.pointsPerUnit) > 0) ||
       (selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0) ||
-      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0));
+      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0) ||
+      anyVariationHasPoints);
 
-  const wholesaleKickInThreshold = hasAssignedPoints
-    ? (selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0
-        ? Number(selectedVariation.pointsThreshold)
-        : product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
-        ? Number(product.pointsThreshold)
-        : 0)
-    : 0;
+  const wholesaleKickInThreshold =
+    product.isPointsEligible !== false
+      ? (selectedVariation?.pointsThreshold !== undefined && Number(selectedVariation.pointsThreshold) > 0
+          ? Number(selectedVariation.pointsThreshold)
+          : product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0
+          ? Number(product.pointsThreshold)
+          : 0)
+      : 0;
 
-  const ptsPerUnit = hasAssignedPoints
-    ? (Number(selectedVariation?.pointsPerUnit) || Number(product.pointsPerUnit) || 0)
-    : 0;
+  const ptsPerUnit =
+    product.isPointsEligible !== false
+      ? (Number(selectedVariation?.pointsPerUnit) || Number(product.pointsPerUnit) || 0)
+      : 0;
 
   const currentEarnedPoints = ptsPerUnit > 0 ? Math.round(ptsPerUnit * quantity * 100) / 100 : 0;
+  const minUnitsForPoints =
+    ptsPerUnit > 0 && wholesaleKickInThreshold > 0
+      ? Math.ceil(wholesaleKickInThreshold / ptsPerUnit)
+      : wholesaleKickInThreshold > 0
+      ? Math.ceil(wholesaleKickInThreshold)
+      : 0;
   const isPointsThresholdMet = wholesaleKickInThreshold > 0 && currentEarnedPoints >= wholesaleKickInThreshold;
 
-  const wholesaleDiscountPct = hasAssignedPoints
-    ? (selectedVariation?.pointsDiscountPercentage !== undefined && Number(selectedVariation.pointsDiscountPercentage) > 0
-        ? Number(selectedVariation.pointsDiscountPercentage)
-        : product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
-        ? Number(product.pointsDiscountPercentage)
-        : 0)
-    : 0;
+  const wholesaleDiscountPct =
+    product.isPointsEligible !== false
+      ? (selectedVariation?.pointsDiscountPercentage !== undefined && Number(selectedVariation.pointsDiscountPercentage) > 0
+          ? Number(selectedVariation.pointsDiscountPercentage)
+          : product.pointsDiscountPercentage !== undefined && Number(product.pointsDiscountPercentage) > 0
+          ? Number(product.pointsDiscountPercentage)
+          : 0)
+      : 0;
 
   // Active pricing tier calculation
   const activePricingTier = useMemo(() => {
@@ -741,21 +759,57 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
           )}
 
           {/* Subtle highlighted wholesale points write-up ONLY if points are actually assigned */}
-          {hasAssignedPoints && (ptsPerUnit > 0 || wholesaleKickInThreshold > 0) && (
-            <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/60 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">
-                {ptsPerUnit > 0 && `Earns ${ptsPerUnit} points per unit.`}
-                {wholesaleKickInThreshold > 0 && wholesaleDiscountPct > 0
-                  ? ` Buy ${Math.ceil(wholesaleKickInThreshold / (ptsPerUnit || 1))} ${product.unit || "units"} to get ${wholesaleDiscountPct}% discount (${wholesaleKickInThreshold} points).`
-                  : wholesaleKickInThreshold > 0
-                  ? ` Wholesale discount activates at ${wholesaleKickInThreshold} points.`
-                  : ""}
-              </span>
-              {isPointsThresholdMet && (
-                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                  Wholesale discount active!
-                </span>
-              )}
+          {hasAssignedPoints && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 text-xs text-amber-950 space-y-1.5">
+              {isVariable && !hasSelectedRequiredOptions ? (
+                <p className="font-medium text-amber-900">
+                  Select a variation above to view the exact quantity when the point system starts counting for that option.
+                </p>
+              ) : (ptsPerUnit > 0 || wholesaleKickInThreshold > 0) ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      {isVariable && selectedVariation
+                        ? `For ${
+                            selectedVariation.name ||
+                            Object.values(selectedAttributes).join(" / ") ||
+                            "selected option"
+                          }: `
+                        : ""}
+                      {minUnitsForPoints > 0
+                        ? `points start counting at ${minUnitsForPoints} ${
+                            selectedVariation?.capacityUnit || product.unit || "units"
+                          } (${wholesaleKickInThreshold} pts${
+                            wholesaleDiscountPct > 0 ? ` = ${wholesaleDiscountPct}% off` : ""
+                          }).`
+                        : `Earns ${ptsPerUnit} points per unit.`}
+                    </span>
+                    {isPointsThresholdMet && (
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                        Wholesale discount active!
+                      </span>
+                    )}
+                  </div>
+                  {ptsPerUnit > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900/90">
+                      <span>
+                        Calculated points for {quantity} {product.unit || "units"}:{" "}
+                        <strong>{currentEarnedPoints} pts</strong>
+                        {wholesaleKickInThreshold > 0 ? ` / ${wholesaleKickInThreshold} pts` : ""}
+                      </span>
+                      {tierSavings > 0 ? (
+                        <span className="font-bold text-emerald-700">
+                          You save {formatCurrency("NGN", tierSavings)}
+                        </span>
+                      ) : minUnitsForPoints > quantity ? (
+                        <span>
+                          Buy {minUnitsForPoints - quantity} more to reach {wholesaleKickInThreshold} pts
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </>
+              ) : null}
             </div>
           )}
 
@@ -889,7 +943,12 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
                       type="number"
                       value={quantity}
                       onChange={(e) => {
-                        const val = parseInt(e.target.value, 10);
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setQuantity(1);
+                          return;
+                        }
+                        const val = parseInt(raw, 10);
                         if (!isNaN(val) && val >= 1) {
                           setQuantity(Math.min(val, currentStock));
                         }
@@ -911,9 +970,16 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
 
                   <div className="text-right">
                     <span className="text-[11px] text-slate-400 block font-medium">Subtotal</span>
-                    <strong className="text-sm sm:text-base font-black text-slate-900">
-                      {formatCurrency("NGN", effectiveTotal)}
-                    </strong>
+                    <div className="flex items-baseline justify-end gap-1.5">
+                      {tierSavings > 0 && (
+                        <span className="text-xs text-slate-400 line-through font-medium">
+                          {formatCurrency("NGN", standardTotal)}
+                        </span>
+                      )}
+                      <strong className="text-sm sm:text-base font-black text-slate-900">
+                        {formatCurrency("NGN", effectiveTotal)}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               </div>

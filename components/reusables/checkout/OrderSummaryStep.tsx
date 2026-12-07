@@ -57,17 +57,23 @@ export function OrderSummaryStep() {
     customerQualifyingPoints?: number;
     totalAccumulatedPoints?: number;
   }>(() => {
-    const fallbackSubtotal = checkoutItems.reduce(
-      (sum, item) =>
-        sum +
-        (item.priceData.discountedPrice || item.priceData.price) * item.quantity,
-      0
-    );
+    const fallbackSubtotal = checkoutItems.reduce((sum, item) => {
+      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems);
+      return sum + unitPrice * item.quantity;
+    }, 0);
+    const fallbackPoints =
+      Math.round(
+        checkoutItems.reduce(
+          (sum, item) => sum + (Number(item.pointsPerUnit) || 0) * item.quantity,
+          0
+        ) * 100
+      ) / 100;
     return {
       subtotal: fallbackSubtotal,
       shippingFee: 0,
       discountAmount: 0,
       total: fallbackSubtotal,
+      totalCartPoints: fallbackPoints,
     };
   });
 
@@ -155,10 +161,17 @@ export function OrderSummaryStep() {
       }
 
       // Smooth fallback to verified cart pricing if server endpoint is unavailable (e.g. static hosting)
-      const fallbackSubtotal = checkoutItems.reduce(
-        (sum, it) => sum + (it.priceData.discountedPrice || it.priceData.price) * it.quantity,
-        0
-      );
+      const fallbackSubtotal = checkoutItems.reduce((sum, it) => {
+        const { unitPrice } = getEffectiveCartItemPrice(it, checkoutItems);
+        return sum + unitPrice * it.quantity;
+      }, 0);
+      const fallbackPoints =
+        Math.round(
+          checkoutItems.reduce(
+            (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
+            0
+          ) * 100
+        ) / 100;
       const discount = appliedDiscount?.discountAmount || 0;
       setQuoteTotals({
         subtotal: fallbackSubtotal,
@@ -166,14 +179,22 @@ export function OrderSummaryStep() {
         discountAmount: discount,
         taxAmount: 0,
         total: Math.max(0, fallbackSubtotal - discount),
+        totalCartPoints: fallbackPoints,
       });
       setQuoteState("ready");
     } catch (err) {
       console.warn("Could not retrieve server quote, using calculated cart totals:", err);
-      const fallbackSubtotal = checkoutItems.reduce(
-        (sum, it) => sum + (it.priceData.discountedPrice || it.priceData.price) * it.quantity,
-        0
-      );
+      const fallbackSubtotal = checkoutItems.reduce((sum, it) => {
+        const { unitPrice } = getEffectiveCartItemPrice(it, checkoutItems);
+        return sum + unitPrice * it.quantity;
+      }, 0);
+      const fallbackPoints =
+        Math.round(
+          checkoutItems.reduce(
+            (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
+            0
+          ) * 100
+        ) / 100;
       const discount = appliedDiscount?.discountAmount || 0;
       setQuoteTotals({
         subtotal: fallbackSubtotal,
@@ -181,6 +202,7 @@ export function OrderSummaryStep() {
         discountAmount: discount,
         taxAmount: 0,
         total: Math.max(0, fallbackSubtotal - discount),
+        totalCartPoints: fallbackPoints,
       });
       setQuoteState("ready");
     }

@@ -2492,6 +2492,7 @@ export function subscribeToBlogPosts(
           excerpt: (data.excerpt || "").replace(/—/g, "-"),
           content: data.content || "",
           featuredImage: data.featuredImage || data.image || "/images/placeholder.webp",
+          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
           publishDate: data.publishDate || data.createdAt || new Date().toISOString(),
           scheduledPublishDate: data.scheduledPublishDate || undefined,
           isActive: data.isActive !== false,
@@ -2500,6 +2501,7 @@ export function subscribeToBlogPosts(
           author: {
             name: data.author?.name || "OSVID Technical Team",
             avatar: data.author?.avatar || undefined,
+            role: data.author?.role || undefined,
           },
           category: data.category || "Chemical Applications",
           tags: Array.isArray(data.tags) ? data.tags : [],
@@ -2527,11 +2529,13 @@ export async function saveBlogPostToDb(
     excerpt?: string;
     content: string;
     featuredImage?: string;
+    galleryImages?: string[];
     category?: string;
     tags?: string[];
     author?: {
       name: string;
       avatar?: string;
+      role?: string;
     };
     readTime?: string;
     isActive?: boolean;
@@ -2565,13 +2569,17 @@ export async function saveBlogPostToDb(
       excerpt: (postData.excerpt || "").trim().replace(/—/g, "-"),
       content: postData.content,
       featuredImage: postData.featuredImage || "/images/placeholder.webp",
-      category: postData.category || "Chemical Applications",
+      galleryImages: Array.isArray(postData.galleryImages)
+        ? postData.galleryImages.map((u) => u.trim()).filter(Boolean)
+        : [],
+      category: postData.category || "Industrial Solutions",
       tags: Array.isArray(postData.tags)
         ? postData.tags.map((t) => t.trim().replace(/—/g, "-")).filter(Boolean)
         : [],
       author: {
         name: postData.author?.name?.trim().replace(/—/g, "-") || "OSVID Technical Team",
         avatar: postData.author?.avatar || undefined,
+        role: postData.author?.role?.trim().replace(/—/g, "-") || undefined,
       },
       readTime: postData.readTime || "4 min read",
       isActive: isLiveActive,

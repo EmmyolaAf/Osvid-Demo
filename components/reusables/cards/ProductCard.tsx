@@ -30,6 +30,7 @@ import { FadeInAnimationWrapper } from "../custom-animation-wrapper";
 import formatCurrency from "@/helpers/formatCurrency";
 import { stripHtmlTags } from "@/helpers/text";
 import { useCart } from "@/providers/CartProvider";
+import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
 import { toast } from "sonner";
 import type { CartItem } from "@/providers/CartProvider";
 
@@ -85,14 +86,28 @@ export default function ProductCard({
         (product as any).attributes.length > 0 &&
         (product as any).attributes.some((a: any) => Array.isArray(a.values) && a.values.length > 0)));
 
+  const anyVariationHasPoints =
+    Array.isArray(product.variations) &&
+    product.variations.some(
+      (v: any) =>
+        (v?.pointsPerUnit !== undefined && Number(v.pointsPerUnit) > 0) ||
+        (v?.pointsThreshold !== undefined && Number(v.pointsThreshold) > 0)
+    );
+
   const hasAssignedPoints =
     Boolean(product.isPointsEligible !== false) &&
     ((product.pointsPerUnit !== undefined && Number(product.pointsPerUnit) > 0) ||
-      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0));
+      (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0) ||
+      anyVariationHasPoints);
 
-  const ptsPerUnit = hasAssignedPoints && product.pointsPerUnit ? Number(product.pointsPerUnit) : 0;
-  const wholesaleKickInPoints = hasAssignedPoints && product.pointsThreshold ? Number(product.pointsThreshold) : 0;
-  const wholesaleDiscountPct = hasAssignedPoints && product.pointsDiscountPercentage ? Number(product.pointsDiscountPercentage) : 0;
+  const ptsPerUnit =
+    product.isPointsEligible !== false && product.pointsPerUnit ? Number(product.pointsPerUnit) : 0;
+  const wholesaleKickInPoints =
+    product.isPointsEligible !== false && product.pointsThreshold ? Number(product.pointsThreshold) : 0;
+  const wholesaleDiscountPct =
+    product.isPointsEligible !== false && product.pointsDiscountPercentage
+      ? Number(product.pointsDiscountPercentage)
+      : 0;
 
   // Determine effective display price
   let displayPrice = product.price;
@@ -221,7 +236,80 @@ export default function ProductCard({
     ? Number(selectedModalVariation.salePrice || selectedModalVariation.price || displayPrice || 0)
     : Number(displayDiscountPrice || displayPrice || 0);
 
-  const modalLineTotal = modalUnitPrice * modalQuantity;
+  const modalPtsPerUnit =
+    product.isPointsEligible !== false
+      ? Number(
+          selectedModalVariation?.pointsPerUnit !== undefined && selectedModalVariation.pointsPerUnit !== null
+            ? selectedModalVariation.pointsPerUnit
+            : product.pointsPerUnit || 0
+        )
+      : 0;
+
+  const modalPointsThreshold =
+    product.isPointsEligible !== false
+      ? Number(
+          selectedModalVariation?.pointsThreshold !== undefined && selectedModalVariation.pointsThreshold !== null
+            ? selectedModalVariation.pointsThreshold
+            : product.pointsThreshold || 0
+        )
+      : 0;
+
+  const modalPointsDiscountPct =
+    product.isPointsEligible !== false
+      ? Number(
+          selectedModalVariation?.pointsDiscountPercentage !== undefined &&
+            selectedModalVariation.pointsDiscountPercentage !== null
+            ? selectedModalVariation.pointsDiscountPercentage
+            : product.pointsDiscountPercentage || 0
+        )
+      : 0;
+
+  const modalHasPoints =
+    product.isPointsEligible !== false && (modalPtsPerUnit > 0 || modalPointsThreshold > 0);
+  const modalEarnedPoints =
+    modalPtsPerUnit > 0 ? Math.round(modalPtsPerUnit * modalQuantity * 100) / 100 : 0;
+  const modalMinQtyForPoints =
+    modalPtsPerUnit > 0 && modalPointsThreshold > 0
+      ? Math.ceil(modalPointsThreshold / modalPtsPerUnit)
+      : modalPointsThreshold > 0
+      ? Math.ceil(modalPointsThreshold)
+      : 0;
+
+  const modalPricingResult = useMemo(() => {
+    const baseVariantPrice = selectedModalVariation
+      ? Number(selectedModalVariation.regularPrice || selectedModalVariation.price || modalUnitPrice)
+      : modalUnitPrice;
+    return calculateEffectiveVariantPrice({
+      baseProductPrice: baseVariantPrice,
+      variant: selectedModalVariation
+        ? {
+            ...selectedModalVariation,
+            priceOverride: baseVariantPrice,
+            pricingTiers: selectedModalVariation.pricingTiers || product.pricingTiers,
+          }
+        : {
+            priceOverride: modalUnitPrice,
+            pricingTiers: product.pricingTiers,
+          },
+      quantity: modalQuantity,
+      pointsPerUnit: modalPtsPerUnit,
+      pointsThreshold: modalPointsThreshold,
+      pointsDiscountPercentage: modalPointsDiscountPct,
+      accumulatedQualifyingPoints: modalEarnedPoints,
+    });
+  }, [
+    selectedModalVariation,
+    modalUnitPrice,
+    product.pricingTiers,
+    modalQuantity,
+    modalPtsPerUnit,
+    modalPointsThreshold,
+    modalPointsDiscountPct,
+    modalEarnedPoints,
+  ]);
+
+  const modalEffectiveUnitPrice = modalPricingResult.unitPrice || modalUnitPrice;
+  const modalLineTotal = modalPricingResult.lineTotal || modalUnitPrice * modalQuantity;
 
   const handleModalAddToCart = async () => {
     if (!hasSelectedModalOption) {
@@ -508,14 +596,20 @@ export default function ProductCard({
           </div>
 
           {/* Subtle highlighted points write-up ONLY if points actually assigned by admin */}
-          {hasAssignedPoints && (ptsPerUnit > 0 || wholesaleKickInPoints > 0) && (
+          {hasAssignedPoints && (
             <div className="text-[11px] font-medium text-amber-900 bg-amber-50/70 border border-amber-200/60 px-2.5 py-1 rounded-lg">
-              {ptsPerUnit > 0 && `Earns ${ptsPerUnit} points/unit.`}
-              {wholesaleKickInPoints > 0 && wholesaleDiscountPct > 0
-                ? ` Buy ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} to get ${wholesaleDiscountPct}% discount (${wholesaleKickInPoints} pts).`
-                : wholesaleKickInPoints > 0
-                ? ` Wholesale discount starts at ${wholesaleKickInPoints} points.`
-                : ""}
+              {ptsPerUnit > 0 || wholesaleKickInPoints > 0 ? (
+                <>
+                  {ptsPerUnit > 0 && `Earns ${ptsPerUnit} pts/unit.`}
+                  {wholesaleKickInPoints > 0 && wholesaleDiscountPct > 0
+                    ? ` Points count at ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} units (${wholesaleKickInPoints} pts = ${wholesaleDiscountPct}% off).`
+                    : wholesaleKickInPoints > 0
+                    ? ` Points start counting at ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} units (${wholesaleKickInPoints} pts).`
+                    : ""}
+                </>
+              ) : (
+                "Wholesale points start counting by selected variation (select option to view quantity)."
+              )}
             </div>
           )}
 
@@ -724,9 +818,17 @@ export default function ProductCard({
                   >
                     -
                   </button>
-                  <span className="w-12 text-center font-black text-sm text-slate-900">
-                    {modalQuantity}
-                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={modalQuantity}
+                    onChange={(e) => {
+                      const parsed = parseInt(e.target.value, 10);
+                      setModalQuantity(!isNaN(parsed) && parsed >= 1 ? parsed : 1);
+                    }}
+                    aria-label="Quantity"
+                    className="w-14 text-center font-black text-sm text-slate-900 bg-transparent outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
                   <button
                     type="button"
                     onClick={() => setModalQuantity((q) => q + 1)}
@@ -737,13 +839,73 @@ export default function ProductCard({
                 </div>
               </div>
 
+              {/* Per-variation Points Threshold & Immediate Live Calculation */}
+              {hasAssignedPoints && (
+                <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-950 space-y-1.5">
+                  {!hasSelectedModalOption ? (
+                    <p className="font-medium text-amber-900">
+                      Select a variation above to see when the point system starts counting for that option.
+                    </p>
+                  ) : modalHasPoints ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">
+                          For{" "}
+                          {selectedModalVariation?.name ||
+                            Object.values(modalAttributes).join(" / ") ||
+                            "this option"}
+                          :{" "}
+                          {modalMinQtyForPoints > 0
+                            ? `points start counting at ${modalMinQtyForPoints} ${
+                                selectedModalVariation?.capacityUnit || product.volumeUnit || "units"
+                              } (${modalPointsThreshold} pts${
+                                modalPointsDiscountPct > 0 ? ` = ${modalPointsDiscountPct}% off` : ""
+                              }).`
+                            : `earns ${modalPtsPerUnit} pts per unit.`}
+                        </span>
+                        {modalPricingResult.isPointsDiscountApplied && (
+                          <span className="text-[10px] font-black uppercase bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+                            {modalPointsDiscountPct}% Discount Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5 text-amber-900/90">
+                        <span>
+                          Calculated points: <strong>{modalEarnedPoints} pts</strong>
+                          {modalPointsThreshold > 0 ? ` / ${modalPointsThreshold} pts` : ""}
+                        </span>
+                        {modalPricingResult.totalSavings > 0 ? (
+                          <span className="font-bold text-emerald-700">
+                            You save {formatCurrency(currency, modalPricingResult.totalSavings)}
+                          </span>
+                        ) : modalMinQtyForPoints > modalQuantity ? (
+                          <span>
+                            Add {modalMinQtyForPoints - modalQuantity} more to unlock{" "}
+                            {modalPointsDiscountPct > 0 ? `${modalPointsDiscountPct}% off` : "points threshold"}
+                          </span>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              )}
+
               {/* Total & Action Buttons */}
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Subtotal</span>
-                  <span className="text-base font-black text-slate-900">
-                    {formatCurrency(currency, modalLineTotal)}
+                  <span className="text-slate-500 font-medium">
+                    Subtotal ({formatCurrency(currency, modalEffectiveUnitPrice)} / unit)
                   </span>
+                  <div className="flex items-baseline gap-2">
+                    {modalPricingResult.totalSavings > 0 && (
+                      <span className="text-xs text-slate-400 line-through font-medium">
+                        {formatCurrency(currency, modalPricingResult.standardLineTotal)}
+                      </span>
+                    )}
+                    <span className="text-base font-black text-slate-900">
+                      {formatCurrency(currency, modalLineTotal)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2.5 w-full">

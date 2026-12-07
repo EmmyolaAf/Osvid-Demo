@@ -28,16 +28,26 @@ import {
   TeamMember,
 } from "@/types";
 import { services as defaultServices } from "@/data/services";
+import { defaultBlogPosts } from "@/data/blogs";
 
 function getLocalServices(): Service[] {
   return defaultServices.map((s) => ({
     _id: `srv_${s.id}`,
     title: (s.title || "").replace(/—/g, "-"),
     slug: s.slug || `service-${s.id}`,
+    shortDescription: s.shortDescription ? s.shortDescription.replace(/—/g, "-") : undefined,
     description: (s.description || "").replace(/—/g, "-"),
     image: s.image || "/images/placeholder.webp",
+    galleryImages: Array.isArray(s.galleryImages) ? s.galleryImages : undefined,
+    features: Array.isArray(s.features) ? s.features : undefined,
+    processSteps: Array.isArray(s.processSteps) ? s.processSteps : undefined,
+    specifications: Array.isArray(s.specifications) ? s.specifications : undefined,
     createdAt: new Date().toISOString(),
   }));
+}
+
+function getLocalBlogPosts(): BlogPost[] {
+  return defaultBlogPosts;
 }
 
 async function getLocalProducts(): Promise<Product[]> {
@@ -448,8 +458,13 @@ export async function getServerServices(): Promise<StorefrontResult<Service[]>> 
             _id: d.id,
             title: (data.title || "").replace(/—/g, "-"),
             slug: data.slug || d.id,
+            shortDescription: data.shortDescription ? String(data.shortDescription).replace(/—/g, "-") : undefined,
             description: (data.description || "").replace(/—/g, "-"),
             image: data.image || data.imageUrl || "/images/placeholder.webp",
+            galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
+            features: Array.isArray(data.features) ? data.features : undefined,
+            processSteps: Array.isArray(data.processSteps) ? data.processSteps : undefined,
+            specifications: Array.isArray(data.specifications) ? data.specifications : undefined,
             createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
           };
         });
@@ -498,8 +513,13 @@ export async function getServerServiceBySlug(
             _id: docSnap.id,
             title: (data.title || "").replace(/—/g, "-"),
             slug: data.slug || docSnap.id,
+            shortDescription: data.shortDescription ? String(data.shortDescription).replace(/—/g, "-") : undefined,
             description: (data.description || "").replace(/—/g, "-"),
             image: data.image || data.imageUrl || "/images/placeholder.webp",
+            galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
+            features: Array.isArray(data.features) ? data.features : undefined,
+            processSteps: Array.isArray(data.processSteps) ? data.processSteps : undefined,
+            specifications: Array.isArray(data.specifications) ? data.specifications : undefined,
             createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
           },
         };
@@ -516,8 +536,13 @@ export async function getServerServiceBySlug(
             _id: directDoc.id,
             title: (data.title || "").replace(/—/g, "-"),
             slug: data.slug || directDoc.id,
+            shortDescription: data.shortDescription ? String(data.shortDescription).replace(/—/g, "-") : undefined,
             description: (data.description || "").replace(/—/g, "-"),
             image: data.image || data.imageUrl || "/images/placeholder.webp",
+            galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
+            features: Array.isArray(data.features) ? data.features : undefined,
+            processSteps: Array.isArray(data.processSteps) ? data.processSteps : undefined,
+            specifications: Array.isArray(data.specifications) ? data.specifications : undefined,
             createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
           },
         };
@@ -571,10 +596,13 @@ export async function getServerBlogPosts(): Promise<StorefrontResult<BlogPost[]>
           excerpt: data.excerpt || "",
           content: data.content || "",
           featuredImage: data.featuredImage || "/images/placeholder.webp",
+          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
           publishDate: typeof data.publishDate === "string" ? data.publishDate : new Date().toISOString(),
+          readTime: Number(data.readTime) || undefined,
           author: {
             name: data.author?.name || "OSVID Technical Team",
             avatar: data.author?.avatar || undefined,
+            role: data.author?.role || undefined,
           },
           category: data.category || "Chemical Applications",
           tags: Array.isArray(data.tags) ? data.tags : [],
@@ -582,12 +610,12 @@ export async function getServerBlogPosts(): Promise<StorefrontResult<BlogPost[]>
         };
       });
 
-    return { success: true, data: posts };
+    return { success: true, data: posts.length > 0 ? posts : getLocalBlogPosts() };
   } catch (error: any) {
-    console.error("Server Firestore getBlogPosts error:", error);
+    console.warn("Server Firestore getBlogPosts falling back to local posts:", error?.message);
     return {
-      success: false,
-      error: "Unable to load blog posts right now.",
+      success: true,
+      data: getLocalBlogPosts(),
     };
   }
 }
@@ -626,10 +654,13 @@ export async function getServerBlogPostBySlug(
             excerpt: data.excerpt || "",
             content: data.content || "",
             featuredImage: data.featuredImage || "/images/placeholder.webp",
+            galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
             publishDate: typeof data.publishDate === "string" ? data.publishDate : new Date().toISOString(),
+            readTime: Number(data.readTime) || undefined,
             author: {
               name: data.author?.name || "OSVID Technical Team",
               avatar: data.author?.avatar || undefined,
+              role: data.author?.role || undefined,
             },
             category: data.category || "Chemical Applications",
             tags: Array.isArray(data.tags) ? data.tags : [],
@@ -639,12 +670,18 @@ export async function getServerBlogPostBySlug(
       }
     }
 
+    const localPost = getLocalBlogPosts().find((p) => p.slug === slug || p.id === slug);
+    if (localPost) {
+      return { success: true, data: localPost };
+    }
+
     return { success: true, data: null };
   } catch (error: any) {
-    console.error(`Server Firestore getBlogPostBySlug (${slug}) error:`, error);
+    console.warn(`Server Firestore getBlogPostBySlug (${slug}) fallback to local:`, error?.message);
+    const localPost = getLocalBlogPosts().find((p) => p.slug === slug || p.id === slug);
     return {
-      success: false,
-      error: "Unable to load blog post right now.",
+      success: true,
+      data: localPost || null,
     };
   }
 }

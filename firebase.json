@@ -48,6 +48,18 @@
     ],
     "rewrites": [
       {
+        "source": "/services/**",
+        "destination": "/services/view/index.html"
+      },
+      {
+        "source": "/blog/**",
+        "destination": "/blog/view/index.html"
+      },
+      {
+        "source": "/shop/**",
+        "destination": "/shop/view/index.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
