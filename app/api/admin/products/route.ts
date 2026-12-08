@@ -72,6 +72,8 @@ export async function GET(req: NextRequest) {
           suggestedProductIds: Array.isArray(data.suggestedProductIds) ? data.suggestedProductIds : [],
           crossSellIds: Array.isArray(data.crossSellIds) ? data.crossSellIds : [],
           upsellIds: Array.isArray(data.upsellIds) ? data.upsellIds : [],
+          attributes: Array.isArray(data.attributes) ? data.attributes : [],
+          variations: Array.isArray(data.variations) ? data.variations : [],
           pricingTierId: data.pricingTierId || undefined,
           pricingTierName: data.pricingTierName || undefined,
           pricingTiers: Array.isArray(data.pricingTiers) ? data.pricingTiers : undefined,
@@ -227,8 +229,13 @@ export async function POST(req: NextRequest) {
       updatedAt: now,
     });
 
-    // Authoritative write to Firestore - must succeed!
-    await adminDb.collection("products").doc(id).set(newProduct, { merge: true });
+    // Authoritative write to Firestore - preserve existing stockQuantity when omitStock is true
+    const firestorePayload: Record<string, any> = { ...newProduct };
+    if (product.omitStock) {
+      delete firestorePayload.stockQuantity;
+      delete firestorePayload.createdAt;
+    }
+    await adminDb.collection("products").doc(id).set(firestorePayload, { merge: true });
 
     // Sync local backup file
     const products = await readProductsFile();

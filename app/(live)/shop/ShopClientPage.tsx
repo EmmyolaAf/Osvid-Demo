@@ -135,7 +135,7 @@ export default function ShopClientPage({
                 };
               });
 
-            if (liveItems.length > 0) {
+            if (!snapshot.empty || !snapshot.metadata.fromCache) {
               setAllProducts(liveItems);
             }
           }

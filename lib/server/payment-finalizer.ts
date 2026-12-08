@@ -119,7 +119,7 @@ export async function ensureReceiptEmailForFinalizedPayment(
     });
 
     const emailResponse = await resend.emails.send({
-      from: `OSVID CHEMICALS LTD. <${process.env.FROM_EMAIL}>`,
+      from: `OSVID LTD <${process.env.FROM_EMAIL}>`,
       to: customerEmail,
       bcc: process.env.BCC_EMAIL ? [process.env.BCC_EMAIL] : "osvidbusinesses@gmail.com",
       subject: `Order Confirmation - #${orderData.orderId}`,

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from "react";
 import {
   User,
+  getAuth,
   signOut,
   onAuthStateChanged,
   signInWithPopup,
@@ -10,8 +11,10 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from "firebase/auth";
+import { initializeApp, deleteApp } from "firebase/app";
 import { doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase/client";
+import { firebaseConfig } from "@/lib/firebase";
 import { UserProfile, UserRole, ManagerCreateInput } from "@/types/auth";
 import {
   getUserProfile,
@@ -309,39 +312,89 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Unauthorized: No active authentication session found");
     }
 
-    const res = await fetch("/api/admin/create", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        email: data.email.trim().toLowerCase(),
-        password: data.password?.trim() || undefined,
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const resolvedPermissions = {
+      canManageProducts: data.permissions?.canManageProducts ?? true,
+      canManageInventory: data.permissions?.canManageInventory ?? data.permissions?.canManageProducts ?? true,
+      canManageOrders: data.permissions?.canManageOrders ?? true,
+      canViewFinancials: data.permissions?.canViewFinancials ?? false,
+      canManageWebsite: data.permissions?.canManageWebsite ?? false,
+      canManageCustomers: data.permissions?.canManageCustomers ?? true,
+      canManageDiscounts: data.permissions?.canManageDiscounts ?? false,
+    };
+
+    try {
+      const res = await fetch("/api/admin/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: data.password?.trim() || undefined,
+          displayName: data.displayName.trim(),
+          phoneNumber: data.phoneNumber || "",
+          customTitle: data.customTitle || "Operations Manager",
+          role: "manager",
+          permissions: resolvedPermissions,
+        }),
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.success) {
+          throw new Error(result.error || "Failed to create manager account");
+        }
+        return {
+          user: result.user,
+          temporaryPassword: result.temporaryPassword,
+        };
+      }
+    } catch (apiErr: any) {
+      if (apiErr?.message && !String(apiErr.message).includes("Failed to fetch")) {
+        throw apiErr;
+      }
+    }
+
+    // Fallback for static hosting: create Auth account using an isolated secondary Firebase app
+    const generatedPassword =
+      data.password?.trim() ||
+      `OsvidMgr!${Math.random().toString(36).slice(-8)}A1`;
+    const secondaryApp = initializeApp(firebaseConfig, `manager-create-${Date.now()}`);
+    try {
+      const secondaryAuth = getAuth(secondaryApp);
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, normalizedEmail, generatedPassword);
+      await updateProfile(cred.user, { displayName: data.displayName.trim() });
+
+      const now = new Date().toISOString();
+      const newManagerProfile: UserProfile = {
+        uid: cred.user.uid,
+        email: normalizedEmail,
         displayName: data.displayName.trim(),
         phoneNumber: data.phoneNumber || "",
         customTitle: data.customTitle || "Operations Manager",
         role: "manager",
-        permissions: {
-          canManageProducts: data.permissions?.canManageProducts ?? true,
-          canManageOrders: data.permissions?.canManageOrders ?? true,
-          canViewFinancials: data.permissions?.canViewFinancials ?? false,
-          canManageWebsite: data.permissions?.canManageWebsite ?? false,
-          canManageCustomers: data.permissions?.canManageCustomers ?? true,
-          canManageDiscounts: data.permissions?.canManageDiscounts ?? false,
-        },
-      }),
-    });
+        isActive: true,
+        permissions: resolvedPermissions,
+        createdBy: userProfile.uid,
+        createdAt: now,
+      };
 
-    const result = await res.json().catch(() => ({}));
-    if (!res.ok || !result.success) {
-      throw new Error(result.error || "Failed to create manager account");
+      await setDoc(doc(db, "users", cred.user.uid), {
+        ...newManagerProfile,
+        updatedAt: now,
+      });
+      await signOut(secondaryAuth);
+
+      return {
+        user: newManagerProfile,
+        temporaryPassword: data.password?.trim() ? undefined : generatedPassword,
+      };
+    } finally {
+      await deleteApp(secondaryApp).catch(() => {});
     }
-
-    return {
-      user: result.user,
-      temporaryPassword: result.temporaryPassword,
-    };
   }, [userProfile]);
 
   const updateUserRole = useCallback(async (uid: string, newRole: UserRole) => {

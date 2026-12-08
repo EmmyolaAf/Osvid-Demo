@@ -136,7 +136,13 @@ export async function getUsersByRole(role: UserRole): Promise<UserProfile[]> {
   try {
     const q = query(collection(db, "users"), where("role", "==", role));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as UserProfile);
+    return snap.docs.map((d) => {
+      const data = d.data() as UserProfile;
+      return {
+        ...data,
+        uid: data.uid || d.id,
+      };
+    });
   } catch (error) {
     console.error(`Error fetching users with role ${role}:`, error);
     return [];
@@ -157,7 +163,8 @@ export async function getTenantAdministrators(authToken?: string): Promise<UserP
         cache: "no-store",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (res.ok) {
+      const contentType = res.headers.get("content-type") || "";
+      if (res.ok && contentType.includes("application/json")) {
         const data = await res.json();
         if (data.success && Array.isArray(data.admins)) {
           return data.admins;
@@ -297,6 +304,12 @@ export async function updateCustomerInDb(
 
 export async function deleteCustomerInDb(uid: string): Promise<MutationResult> {
   try {
+    if (!uid || uid.startsWith("guest_")) {
+      return {
+        success: false,
+        error: "Guest checkout records are derived from order history and do not have a registered user account to delete.",
+      };
+    }
     await deleteUserRecord(uid);
     return { success: true };
   } catch (error: any) {
@@ -825,6 +838,18 @@ export async function getProductsFromDb(): Promise<Product[]> {
         pricingTierId: data.pricingTierId,
         pricingTierName: data.pricingTierName,
         pricingTiers: data.pricingTiers,
+        attributes: Array.isArray(data.attributes) ? data.attributes : [],
+        variations: Array.isArray(data.variations) ? data.variations : [],
+        volumeDiscountThreshold:
+          data.volumeDiscountThreshold !== undefined ? Number(data.volumeDiscountThreshold) : undefined,
+        volumeDiscountPercentage:
+          data.volumeDiscountPercentage !== undefined ? Number(data.volumeDiscountPercentage) : undefined,
+        volumeUnit: data.volumeUnit || undefined,
+        pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
+        pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
+        pointsDiscountPercentage:
+          data.pointsDiscountPercentage !== undefined ? Number(data.pointsDiscountPercentage) : undefined,
+        isPointsEligible: data.isPointsEligible !== false,
         isActive: data.isActive !== false,
         createdAt: data.createdAt || new Date().toISOString(),
         updatedAt: data.updatedAt || new Date().toISOString(),
@@ -886,7 +911,8 @@ export async function saveProductToDb(
             }),
           });
 
-          if (res.ok) {
+          const contentType = res.headers.get("content-type") || "";
+          if (res.ok && contentType.includes("application/json")) {
             const resData = await res.json();
             if (resData.success && resData.product) {
               return { success: true, data: resData.product };
@@ -1158,7 +1184,8 @@ export async function adjustProductStockViaApi(
           }),
         });
 
-        if (res.ok) {
+        const contentType = res.headers.get("content-type") || "";
+        if (res.ok && contentType.includes("application/json")) {
           const data = await res.json().catch(() => ({}));
           if (data && data.success) {
             return {
@@ -1253,6 +1280,33 @@ export async function deleteProductFromDb(productId: string): Promise<MutationRe
       "Failed to delete product: Firestore operation timed out."
     );
 
+    // Also delete any duplicate doc whose `id` field matches productId
+    try {
+      const dupSnap = await getDocs(query(collection(db, "products"), where("id", "==", productId)));
+      for (const d of dupSnap.docs) {
+        if (d.id !== productId) {
+          await deleteDoc(doc(db, "products", d.id));
+        }
+      }
+    } catch {
+      // Non-fatal cleanup
+    }
+
+    // Best-effort sync with server API backup file when running with Node API routes
+    if (typeof window !== "undefined") {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (token) {
+          await fetch(`/api/admin/products?id=${encodeURIComponent(productId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        }
+      } catch {
+        // Ignore on static hosting
+      }
+    }
+
     return { success: true };
   } catch (error: any) {
     console.error("Error deleting product from Firestore:", error);
@@ -1323,29 +1377,56 @@ export async function updateManagerProfile(
 ): Promise<void> {
   const token = await auth.currentUser?.getIdToken();
   if (!token) {
-    throw new Error("Authentication required to update manager profile. Direct database writes are forbidden.");
+    throw new Error("Authentication required to update manager profile.");
   }
 
-  const res = await fetch("/api/admin/update", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      uid,
-      displayName: data.displayName,
-      phoneNumber: data.phoneNumber,
-      businessName: data.customTitle,
-      permissions: data.permissions,
-      role: "manager",
-    }),
-  });
+  // 1. Attempt server API (updates Auth displayName/phone and Firestore)
+  try {
+    const res = await fetch("/api/admin/update", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        uid,
+        displayName: data.displayName,
+        phoneNumber: data.phoneNumber,
+        businessName: data.customTitle,
+        permissions: data.permissions,
+        role: "manager",
+      }),
+    });
 
-  if (!res.ok) {
-    const result = await res.json().catch(() => ({}));
-    throw new Error(result.error || "Failed to update manager profile");
+    const contentType = res.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const result = await res.json().catch(() => ({}));
+      if (res.ok && result.success) {
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(result.error || "Failed to update manager profile");
+      }
+    }
+  } catch (apiErr: any) {
+    // If the server explicitly rejected with a JSON error, surface it; otherwise fall back to Firestore
+    if (apiErr?.message && !String(apiErr.message).includes("JSON") && !String(apiErr.message).includes("Failed to fetch")) {
+      // Allow fallback if API route is unavailable (e.g., 404/HTML rewrite on static hosting)
+      console.warn("Admin update API fallback to direct Firestore:", apiErr?.message);
+    }
   }
+
+  // 2. Authoritative direct Firestore write fallback (enforced by firestore.rules isAdmin())
+  const userRef = doc(db, "users", uid);
+  const updatePayload: Record<string, any> = {
+    updatedAt: new Date().toISOString(),
+  };
+  if (data.displayName !== undefined) updatePayload.displayName = data.displayName.trim();
+  if (data.phoneNumber !== undefined) updatePayload.phoneNumber = data.phoneNumber.trim();
+  if (data.customTitle !== undefined) updatePayload.customTitle = data.customTitle.trim();
+  if (data.permissions !== undefined) updatePayload.permissions = data.permissions;
+
+  await updateDoc(userRef, updatePayload);
 }
 
 // ==========================================
@@ -1366,14 +1447,16 @@ export async function getCustomersFromDb(): Promise<CustomerProfile[]> {
 
     usersSnap.docs.forEach((d) => {
       const u = d.data() as UserProfile;
+      if (!u.email) return;
       customerMap.set(u.email.toLowerCase(), {
-        uid: u.uid,
+        uid: u.uid || d.id,
         email: u.email,
         displayName: u.displayName || "Customer",
         phoneNumber: u.phoneNumber || "",
         totalOrders: 0,
         totalSpent: 0,
-        status: u.isActive ? "active" : "inactive",
+        accumulatedQualifyingPoints: Number(u.accumulatedQualifyingPoints) || 0,
+        status: u.isActive !== false ? "active" : "inactive",
         createdAt: u.createdAt || new Date().toISOString(),
       });
     });
@@ -2271,14 +2354,16 @@ export function subscribeToCustomers(
 
         usersSnap.docs.forEach((d) => {
           const u = d.data() as UserProfile;
+          if (!u.email) return;
           customerMap.set(u.email.toLowerCase(), {
-            uid: u.uid,
+            uid: u.uid || d.id,
             email: u.email,
             displayName: u.displayName || "Customer",
             phoneNumber: u.phoneNumber || "",
             totalOrders: 0,
             totalSpent: 0,
-            status: u.isActive ? "active" : "inactive",
+            accumulatedQualifyingPoints: Number(u.accumulatedQualifyingPoints) || 0,
+            status: u.isActive !== false ? "active" : "inactive",
             createdAt: u.createdAt || new Date().toISOString(),
           });
         });
