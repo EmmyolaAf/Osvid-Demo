@@ -5,7 +5,8 @@ import { CheckCircle2, Truck, Store, Clock } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useCheckout } from "@/providers/CheckoutProvider";
-import { useCart } from "@/providers/CartProvider";
+import { useCart, getEffectiveCartItemPrice } from "@/providers/CartProvider";
+import { useAuth } from "@/contexts/AuthContext";
 import formatCurrency from "@/helpers/formatCurrency";
 import { format } from "date-fns";
 import { useEffect } from "react";
@@ -13,6 +14,8 @@ import { useEffect } from "react";
 export function ConfirmationStep() {
   const { checkoutData, clearCheckoutData, pickupLocations } = useCheckout();
   const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
+  const { userProfile } = useAuth();
+  const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
   const checkoutItems = activeCheckoutItems;
 
   // Calculate delivery date (3 days for shipping, 1 for pickup)
@@ -24,18 +27,18 @@ export function ConfirmationStep() {
 
   // Calculate order summary
   const orderSummary = {
-    items: checkoutItems.map((item) => ({
-      name: item.name,
-      quantity: item.quantity,
-      price: item.priceData.discountedPrice || item.priceData.price,
-    })),
-    subtotal: checkoutItems.reduce(
-      (sum, item) =>
-        sum +
-        (item.priceData.discountedPrice || item.priceData.price) *
-          item.quantity,
-      0
-    ),
+    items: checkoutItems.map((item) => {
+      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems, accountPoints);
+      return {
+        name: item.name,
+        quantity: item.quantity,
+        price: unitPrice,
+      };
+    }),
+    subtotal: checkoutItems.reduce((sum, item) => {
+      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems, accountPoints);
+      return sum + unitPrice * item.quantity;
+    }, 0),
     shipping: checkoutData.deliveryMethod === "shipping" ? 5 : 0, // Example shipping cost
     total: 0, // Will be calculated below
   };

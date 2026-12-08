@@ -45,37 +45,51 @@ export function OrderSummaryStep() {
     discountValue: number;
   } | null>(null);
 
-  // Server Authoritative Quote State (Requirement 7)
-  const [quoteState, setQuoteState] = useState<QuoteState>("loading");
-  const [quoteTotals, setQuoteTotals] = useState<{
-    subtotal: number;
-    shippingFee: number;
-    discountAmount: number;
-    taxAmount?: number;
-    total: number;
-    totalCartPoints?: number;
-    customerQualifyingPoints?: number;
-    totalAccumulatedPoints?: number;
-  }>(() => {
-    const fallbackSubtotal = checkoutItems.reduce((sum, item) => {
-      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems);
-      return sum + unitPrice * item.quantity;
-    }, 0);
+  const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
+
+  const computeClientQuoteFallback = (couponDiscountAmount: number = 0) => {
+    let fallbackSubtotal = 0;
+    let wholesaleSavings = 0;
+    for (const it of checkoutItems) {
+      const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+      fallbackSubtotal += effective.unitPrice * it.quantity;
+      if (effective.baseUnitPrice > effective.unitPrice) {
+        wholesaleSavings += (effective.baseUnitPrice - effective.unitPrice) * it.quantity;
+      }
+    }
     const fallbackPoints =
       Math.round(
         checkoutItems.reduce(
-          (sum, item) => sum + (Number(item.pointsPerUnit) || 0) * item.quantity,
+          (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
           0
         ) * 100
       ) / 100;
     return {
       subtotal: fallbackSubtotal,
       shippingFee: 0,
-      discountAmount: 0,
-      total: fallbackSubtotal,
+      discountAmount: couponDiscountAmount,
+      wholesaleSavings,
+      taxAmount: 0,
+      total: Math.max(0, fallbackSubtotal - couponDiscountAmount),
       totalCartPoints: fallbackPoints,
+      customerQualifyingPoints: accountPoints,
+      totalAccumulatedPoints: Math.round((fallbackPoints + accountPoints) * 100) / 100,
     };
-  });
+  };
+
+  // Server Authoritative Quote State (Requirement 7)
+  const [quoteState, setQuoteState] = useState<QuoteState>("loading");
+  const [quoteTotals, setQuoteTotals] = useState<{
+    subtotal: number;
+    shippingFee: number;
+    discountAmount: number;
+    wholesaleSavings?: number;
+    taxAmount?: number;
+    total: number;
+    totalCartPoints?: number;
+    customerQualifyingPoints?: number;
+    totalAccumulatedPoints?: number;
+  }>(() => computeClientQuoteFallback(0));
 
   // Stable Client Checkout Request ID (Requirement 8)
   const [checkoutRequestId, setCheckoutRequestId] = useState<string>(() =>
@@ -161,49 +175,11 @@ export function OrderSummaryStep() {
       }
 
       // Smooth fallback to verified cart pricing if server endpoint is unavailable (e.g. static hosting)
-      const fallbackSubtotal = checkoutItems.reduce((sum, it) => {
-        const { unitPrice } = getEffectiveCartItemPrice(it, checkoutItems);
-        return sum + unitPrice * it.quantity;
-      }, 0);
-      const fallbackPoints =
-        Math.round(
-          checkoutItems.reduce(
-            (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
-            0
-          ) * 100
-        ) / 100;
-      const discount = appliedDiscount?.discountAmount || 0;
-      setQuoteTotals({
-        subtotal: fallbackSubtotal,
-        shippingFee: 0,
-        discountAmount: discount,
-        taxAmount: 0,
-        total: Math.max(0, fallbackSubtotal - discount),
-        totalCartPoints: fallbackPoints,
-      });
+      setQuoteTotals(computeClientQuoteFallback(appliedDiscount?.discountAmount || 0));
       setQuoteState("ready");
     } catch (err) {
       console.warn("Could not retrieve server quote, using calculated cart totals:", err);
-      const fallbackSubtotal = checkoutItems.reduce((sum, it) => {
-        const { unitPrice } = getEffectiveCartItemPrice(it, checkoutItems);
-        return sum + unitPrice * it.quantity;
-      }, 0);
-      const fallbackPoints =
-        Math.round(
-          checkoutItems.reduce(
-            (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
-            0
-          ) * 100
-        ) / 100;
-      const discount = appliedDiscount?.discountAmount || 0;
-      setQuoteTotals({
-        subtotal: fallbackSubtotal,
-        shippingFee: 0,
-        discountAmount: discount,
-        taxAmount: 0,
-        total: Math.max(0, fallbackSubtotal - discount),
-        totalCartPoints: fallbackPoints,
-      });
+      setQuoteTotals(computeClientQuoteFallback(appliedDiscount?.discountAmount || 0));
       setQuoteState("ready");
     }
   };
@@ -528,20 +504,24 @@ export function OrderSummaryStep() {
                 country: "Nigeria",
               }
             : undefined,
-          items: checkoutItems.map((it) => ({
-            id: it.cartItemId || it.id,
-            productId: it.id,
-            productName: it.name,
-            price: it.priceData.discountedPrice || it.priceData.price,
-            quantity: it.quantity,
-            imageUrl: it.imageUrl,
-            unit: (it as any).packaging || (it as any).unit || "Unit",
-            variationId: it.variationId,
-            pointsPerUnit: it.pointsPerUnit ?? 0,
-            pointsEarned: it.pointsEarned ?? Number(((it.pointsPerUnit || 0) * it.quantity).toFixed(2)),
-            pointsDiscountApplied: (it.priceData.discountedPrice !== undefined && it.priceData.discountedPrice < it.priceData.price),
-            pointsDiscountPercentage: it.pointsDiscountPercentage ?? 0,
-          })),
+          items: checkoutItems.map((it) => {
+            const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+            return {
+              id: it.cartItemId || it.id,
+              productId: it.id,
+              productName: it.name,
+              price: effective.unitPrice,
+              quantity: it.quantity,
+              imageUrl: it.imageUrl,
+              unit: (it as any).packaging || (it as any).unit || "Unit",
+              variationId: it.variationId,
+              pointsPerUnit: it.pointsPerUnit ?? 0,
+              pointsEarned: it.pointsEarned ?? Number(((it.pointsPerUnit || 0) * it.quantity).toFixed(2)),
+              pointsDiscountApplied: effective.isPointsDiscountApplied,
+              pointsDiscountPercentage:
+                effective.appliedPointsDiscountPercentage ?? it.pointsDiscountPercentage ?? 0,
+            };
+          }),
           totalPointsEarned: quoteTotals.totalCartPoints ?? checkoutItems.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0),
           accumulatedPointsAtOrder: quoteTotals.totalAccumulatedPoints ?? userProfile?.accumulatedQualifyingPoints ?? 0,
           subtotal: quoteTotals.subtotal,
@@ -572,13 +552,16 @@ export function OrderSummaryStep() {
             checkoutData.deliveryMethod === "shipping"
               ? `${checkoutData.shippingAddress?.streetAddress || ""}, ${checkoutData.shippingAddress?.city || ""}`
               : "Store Pickup",
-          items: checkoutItems.map((it) => ({
-            productName: it.name,
-            quantity: it.quantity,
-            unit: (it as any).packaging || (it as any).unit || "Unit",
-            quotedUnitPrice: it.priceData.discountedPrice || it.priceData.price,
-            quotedLineTotal: (it.priceData.discountedPrice || it.priceData.price) * it.quantity,
-          })),
+          items: checkoutItems.map((it) => {
+            const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+            return {
+              productName: it.name,
+              quantity: it.quantity,
+              unit: (it as any).packaging || (it as any).unit || "Unit",
+              quotedUnitPrice: effective.unitPrice,
+              quotedLineTotal: effective.unitPrice * it.quantity,
+            };
+          }),
           subtotal: quoteTotals.subtotal,
           grandTotal: quoteTotals.total,
           additionalNotes: `Direct Order Placement #${orderNumber} via Storefront Checkout. Delivery Method: ${checkoutData.deliveryMethod}`,
@@ -757,6 +740,15 @@ export function OrderSummaryStep() {
                   {formatCurrency("NGN", quoteTotals.subtotal)}
                 </span>
               </div>
+
+              {(quoteTotals.wholesaleSavings ?? 0) > 0 && (
+                <div className="flex items-center justify-between text-emerald-600">
+                  <span className="font-medium text-xs">Points / Wholesale Savings:</span>
+                  <span className="font-bold text-xs">
+                    -{formatCurrency("NGN", quoteTotals.wholesaleSavings!)}
+                  </span>
+                </div>
+              )}
 
               {appliedDiscount && (
                 <div className="flex items-center justify-between text-emerald-600">

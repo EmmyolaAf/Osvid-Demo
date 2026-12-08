@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart, CartItem as CartItemType, getEffectiveCartItemPrice } from "@/providers/CartProvider";
+import { useAuth } from "@/contexts/AuthContext";
 import { ChangeEvent, useState } from "react";
 import { X, Tag, Sparkles } from "lucide-react";
 import { CartItemImage } from "./CartItemImage";
@@ -13,6 +14,8 @@ interface CartItemProps {
 
 export function CartItem({ item }: CartItemProps) {
   const { updateQuantity, removeFromCart, cart } = useCart();
+  const { userProfile } = useAuth();
+  const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
   const [isUpdating, setIsUpdating] = useState(false);
 
   const handleQuantityChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -37,7 +40,7 @@ export function CartItem({ item }: CartItemProps) {
   };
 
   // Authoritative dynamic tier and volume pricing calculation
-  const effective = getEffectiveCartItemPrice(item, cart);
+  const effective = getEffectiveCartItemPrice(item, cart, accountPoints);
   const isDiscountActive = effective.discountPercentage > 0;
   const itemSubtotal = effective.unitPrice * item.quantity;
 

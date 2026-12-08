@@ -59,7 +59,8 @@ export type CartItem = {
 
 export function getEffectiveCartItemPrice(
   item: CartItem,
-  allItems?: CartItem[]
+  allItems?: CartItem[],
+  accountQualifyingPoints: number = 0
 ): {
   unitPrice: number;
   baseUnitPrice: number;
@@ -85,10 +86,15 @@ export function getEffectiveCartItemPrice(
     0
   );
 
-  const totalCartPoints = (allItems && allItems.length > 0 ? allItems : [item]).reduce(
-    (acc, i) => acc + Number(i.quantity) * (Number(i.pointsPerUnit) || 0),
-    0
-  );
+  const totalCartPoints =
+    Math.round(
+      (allItems && allItems.length > 0 ? allItems : [item]).reduce(
+        (acc, i) => acc + Number(i.quantity) * (Number(i.pointsPerUnit) || 0),
+        0
+      ) * 100
+    ) / 100;
+  const totalAccumulatedPoints =
+    Math.round((totalCartPoints + (Number(accountQualifyingPoints) || 0)) * 100) / 100;
 
   const engineResult = calculateEffectiveVariantPrice({
     baseProductPrice: item.priceData.price,
@@ -109,7 +115,7 @@ export function getEffectiveCartItemPrice(
     pointsPerUnit: item.pointsPerUnit,
     pointsThreshold: item.pointsThreshold,
     pointsDiscountPercentage: item.pointsDiscountPercentage,
-    accumulatedQualifyingPoints: totalCartPoints,
+    accumulatedQualifyingPoints: totalAccumulatedPoints,
   });
 
   const volUnit = item.volumeUnit || item.capacityUnit || "Liters";
@@ -177,7 +183,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
+  const accountQualifyingPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
   const [cart, setCart] = useState<CartItem[]>([]);
   const [buyNowItem, setBuyNowItemState] = useState<CartItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -511,14 +518,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { totalItems, subtotal, totalCartPoints } = useMemo(() => {
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = cart.reduce((sum, item) => {
-      const { unitPrice } = getEffectiveCartItemPrice(item, cart);
+      const { unitPrice } = getEffectiveCartItemPrice(item, cart, accountQualifyingPoints);
       return sum + unitPrice * item.quantity;
     }, 0);
     const totalCartPoints = Math.round(
       cart.reduce((sum, item) => sum + (Number(item.pointsPerUnit) || 0) * item.quantity, 0) * 100
     ) / 100;
     return { totalItems, subtotal, totalCartPoints };
-  }, [cart]);
+  }, [cart, accountQualifyingPoints]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
