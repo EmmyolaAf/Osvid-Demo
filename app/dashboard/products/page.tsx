@@ -112,7 +112,7 @@ export default function ProductsManagementPage() {
     price: "",
     discountPrice: "",
     stockQuantity: "50",
-    unit: "kg",
+    unit: "unit",
     sku: "",
     imageUrl: "/images/placeholder.webp",
     description: "",
@@ -388,7 +388,7 @@ export default function ProductsManagementPage() {
       price: "",
       discountPrice: "",
       stockQuantity: canManageInventory ? "50" : "0",
-      unit: "kg",
+      unit: "unit",
       sku: `SKU-${Date.now().toString().slice(-6)}`,
       imageUrl: "/images/placeholder.webp",
       description: "",
@@ -407,7 +407,7 @@ export default function ProductsManagementPage() {
       price: p.price.toString(),
       discountPrice: p.discountPrice ? p.discountPrice.toString() : "",
       stockQuantity: (p.stockQuantity ?? 0).toString(),
-      unit: p.unit || "kg",
+      unit: p.unit || "unit",
       sku: p.sku || "",
       imageUrl: p.imageUrl || "/images/placeholder.webp",
       description: p.description || "",
@@ -450,6 +450,23 @@ export default function ProductsManagementPage() {
         if (!adjResult.success) {
           toast.warning(
             `Product created with stock 0, but initial stock ledger entry failed: ${adjResult.error}.`
+          );
+        }
+      } else if (
+        isEditing &&
+        canManageInventory &&
+        formData.productType === "variable" &&
+        editingProduct?.id
+      ) {
+        const combinedVariationStock = Number(formData.stockQuantity) || 0;
+        const previousStock = Number(editingProduct.stockQuantity) || 0;
+        const delta = combinedVariationStock - previousStock;
+        if (delta !== 0) {
+          await adjustProductStockViaApi(
+            editingProduct.id,
+            delta,
+            "manual_adjustment",
+            "Synchronized total stock from variation quantities"
           );
         }
       }
@@ -1090,11 +1107,16 @@ export default function ProductsManagementPage() {
                               </span>
                             ) : isLow ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700">
-                                <AlertTriangle size={12} /> Low ({p.stockQuantity} {p.unit})
+                                <AlertTriangle size={12} /> Low ({p.stockQuantity} {p.stockQuantity === 1 ? "unit" : "units"})
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                                <CheckCircle size={12} /> {p.stockQuantity} {p.unit}
+                                <CheckCircle size={12} /> {p.stockQuantity} {p.stockQuantity === 1 ? "unit" : "units"}
+                              </span>
+                            )}
+                            {p.productType === "variable" && Array.isArray(p.variations) && p.variations.length > 0 && (
+                              <span className="block text-[10px] text-slate-400 mt-1">
+                                Combined across {p.variations.length} variations
                               </span>
                             )}
                           </td>
@@ -1519,7 +1541,7 @@ export default function ProductsManagementPage() {
                 <div className="text-right">
                   <span className="text-[11px] text-slate-500 block">Current Stock</span>
                   <span className="text-base font-extrabold text-slate-900">
-                    {adjustProduct.stockQuantity} {adjustProduct.unit || "units"}
+                    {adjustProduct.stockQuantity} {adjustProduct.stockQuantity === 1 ? "unit" : "units"}
                   </span>
                 </div>
               </div>

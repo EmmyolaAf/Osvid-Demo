@@ -73,7 +73,7 @@ export function ProductFormModal({
   const [category, setCategory] = useState(
     editingProduct?.category || (categories[0]?.name || "Industrial Chemicals")
   );
-  const [unit, setUnit] = useState(editingProduct?.unit || "kg");
+  const [unit, setUnit] = useState(editingProduct?.unit || "unit");
   const [sku, setSku] = useState(
     editingProduct?.sku || `SKU-${Date.now().toString().slice(-6)}`
   );
@@ -440,7 +440,7 @@ export function ProductFormModal({
       slug: slug.trim() || undefined,
       productType,
       category: category.trim(),
-      unit: unit.trim() || "kg",
+      unit: unit.trim() || "unit",
       sku: sku.trim(),
       barcode: barcode.trim() || undefined,
       weight: weight.trim() || undefined,
@@ -600,11 +600,11 @@ export function ProductFormModal({
                 </div>
 
                 <div className="space-y-1">
-                  <Label className="text-xs font-bold text-slate-700">Measurement Unit</Label>
+                  <Label className="text-xs font-bold text-slate-700">Unit Label (Optional)</Label>
                   <Input
                     value={unit}
                     onChange={(e) => setUnit(e.target.value)}
-                    placeholder="kg, Liters, Drum, Carton"
+                    placeholder="e.g. unit, bag, drum, carton"
                     className="h-10 text-xs rounded-xl"
                   />
                 </div>
@@ -1164,7 +1164,7 @@ export function ProductFormModal({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold text-slate-700">Stock Quantity</Label>
+                    <Label className="text-xs font-bold text-slate-700">Stock Level (Units)</Label>
                     <Input
                       type="number"
                       min="0"
@@ -1202,17 +1202,22 @@ export function ProductFormModal({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-xs text-slate-500">
-                    Manage individual stock quantities and thresholds for each variation below:
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500">
+                      Enter the unit label and number of units in stock for each variation. Combined units automatically form the total product stock:
+                    </p>
+                    <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-900 text-xs font-black">
+                      Combined Total: {variations.reduce((sum, v) => sum + (Number(v.stockQuantity) || 0), 0)} units
+                    </span>
+                  </div>
                   {variations.length === 0 ? (
                     <div className="text-center py-8 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-500">
                       No variations added yet.
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden shadow-xs">
-                      {variations.map((v, idx) => (
-                        <div key={v.id} className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center text-xs min-w-0">
+                      {variations.map((v) => (
+                        <div key={v.id} className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-center text-xs min-w-0">
                           <div className="min-w-0">
                             <span className="font-bold text-slate-900 block break-words [overflow-wrap:anywhere]">{v.name}</span>
                             <span className="text-[10px] text-slate-400 font-mono break-all">{v.sku}</span>
@@ -1220,14 +1225,29 @@ export function ProductFormModal({
 
                           <div>
                             <Label className="text-[10px] font-bold text-slate-500 mb-1 block">
-                              Stock Units
+                              Variation Unit
+                            </Label>
+                            <Input
+                              type="text"
+                              value={v.capacityUnit ?? ""}
+                              onChange={(e) =>
+                                handleUpdateVariation(v.id, "capacityUnit", e.target.value)
+                              }
+                              placeholder="e.g. 20kg, 5L, unit"
+                              className="h-8 text-xs rounded-xl"
+                            />
+                          </div>
+
+                          <div>
+                            <Label className="text-[10px] font-bold text-slate-500 mb-1 block">
+                              Units in Stock
                             </Label>
                             <Input
                               type="number"
                               min="0"
-                              value={v.stockQuantity ?? 50}
+                              value={v.stockQuantity ?? 0}
                               onChange={(e) =>
-                                handleUpdateVariation(v.id, "stockQuantity", parseInt(e.target.value, 10) || 0)
+                                handleUpdateVariation(v.id, "stockQuantity", Math.max(0, parseInt(e.target.value, 10) || 0))
                               }
                               className="h-8 text-xs font-mono font-bold rounded-xl"
                             />
@@ -1235,14 +1255,14 @@ export function ProductFormModal({
 
                           <div>
                             <Label className="text-[10px] font-bold text-slate-500 mb-1 block">
-                              Low Threshold
+                              Low Threshold (Units)
                             </Label>
                             <Input
                               type="number"
                               min="0"
                               value={v.lowStockThreshold ?? 5}
                               onChange={(e) =>
-                                handleUpdateVariation(v.id, "lowStockThreshold", parseInt(e.target.value, 10) || 0)
+                                handleUpdateVariation(v.id, "lowStockThreshold", Math.max(0, parseInt(e.target.value, 10) || 0))
                               }
                               className="h-8 text-xs font-mono rounded-xl"
                             />
