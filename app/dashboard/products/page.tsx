@@ -471,13 +471,33 @@ export default function ProductsManagementPage() {
         }
       }
 
+      const savedProduct: Product = {
+        ...(result.data as Product),
+        stockQuantity:
+          !isEditing && canManageInventory
+            ? initialStock
+            : formData.productType === "variable" && canManageInventory
+            ? Number(formData.stockQuantity) || 0
+            : (result.data as Product)?.stockQuantity ?? editingProduct?.stockQuantity ?? 0,
+      };
+
+      setProducts((prev) => {
+        const exists = prev.some((p) => p.id === savedProduct.id);
+        const next = exists
+          ? prev.map((p) => (p.id === savedProduct.id ? savedProduct : p))
+          : [savedProduct, ...prev];
+        return [...next].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      });
+
       toast.success(
         editingProduct
           ? `Product "${result.data?.name}" updated successfully!`
           : `Product "${result.data?.name}" added to live catalog!`
       );
+      setEditingProduct(null);
       setIsProductModalOpen(false);
-      loadData();
     } catch (err: any) {
       toast.error(err?.message || "An unexpected database error occurred.");
     } finally {
@@ -1037,7 +1057,7 @@ export default function ProductsManagementPage() {
                           <td className="py-3.5 px-5">
                             <div className="flex items-center gap-3">
                               <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden relative shrink-0 flex items-center justify-center">
-                                {p.imageUrl && p.imageUrl.startsWith("http") ? (
+                                {p.imageUrl && (p.imageUrl.startsWith("http") || p.imageUrl.startsWith("data:") || p.imageUrl.startsWith("/")) ? (
                                   <Image
                                     src={p.imageUrl}
                                     alt={p.name}
@@ -1336,7 +1356,10 @@ export default function ProductsManagementPage() {
       <ProductFormModal
         key={editingProduct?.id || (isProductModalOpen ? "open-new" : "closed")}
         isOpen={isProductModalOpen}
-        onClose={() => setIsProductModalOpen(false)}
+        onClose={() => {
+          setIsProductModalOpen(false);
+          setEditingProduct(null);
+        }}
         onSave={handleSaveProductFromModal}
         editingProduct={editingProduct}
         categories={categories}

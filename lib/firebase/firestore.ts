@@ -804,7 +804,7 @@ export async function getProductsFromDb(): Promise<Product[]> {
     const snap = await Promise.race([
       getDocs(q),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Products query timed out")), 8000)
+        setTimeout(() => reject(new Error("Products query timed out")), 25000)
       ),
     ]);
     const products = snap.docs.map((d) => {
@@ -866,7 +866,8 @@ export async function getProductsFromDb(): Promise<Product[]> {
   if (typeof window !== "undefined") {
     try {
       const res = await fetch("/api/admin/products", { cache: "no-store" });
-      if (res.ok) {
+      const contentType = res.headers.get("content-type") || "";
+      if (res.ok && contentType.includes("application/json")) {
         const data = await res.json();
         if (Array.isArray(data.products) && data.products.length > 0) {
           return data.products;
