@@ -19,6 +19,13 @@ export const metadata: Metadata = {
   description: companyData.description,
   keywords: companyData.keywords,
   openGraph: companyData.openGraph,
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/favicon.png", type: "image/png", sizes: "64x64" },
+    ],
+    apple: "/apple-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
