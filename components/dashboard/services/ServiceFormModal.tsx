@@ -23,6 +23,8 @@ import {
   AlertCircle,
   Briefcase,
   Layers,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -38,9 +40,12 @@ interface ServiceFormModalProps {
     description: string;
     shortDescription?: string;
     image?: string;
+    galleryImages?: string[];
     priority?: number;
     isActive?: boolean;
     features?: string[];
+    processSteps?: Array<{ title: string; description: string }>;
+    specifications?: Array<{ label: string; value: string }>;
   }) => Promise<{ success: boolean; error?: string }>;
 }
 
@@ -58,10 +63,15 @@ export default function ServiceFormModal({
   const [shortDescription, setShortDescription] = useState("");
   const [description, setDescription] = useState("");
   const [image, setImage] = useState("");
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryUrlInput, setGalleryUrlInput] = useState("");
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
   const [priority, setPriority] = useState<number>(1);
   const [isActive, setIsActive] = useState(true);
   const [features, setFeatures] = useState<string[]>([]);
   const [featureInput, setFeatureInput] = useState("");
+  const [processSteps, setProcessSteps] = useState<Array<{ title: string; description: string }>>([]);
+  const [specifications, setSpecifications] = useState<Array<{ label: string; value: string }>>([]);
 
   // Media upload state
   const [isUploading, setIsUploading] = useState(false);
@@ -77,9 +87,12 @@ export default function ServiceFormModal({
       setShortDescription(serviceToEdit.shortDescription || "");
       setDescription(serviceToEdit.description || "");
       setImage(serviceToEdit.image || "");
+      setGalleryImages(Array.isArray(serviceToEdit.galleryImages) ? serviceToEdit.galleryImages : []);
       setPriority(Number(serviceToEdit.priority) || 1);
       setIsActive(serviceToEdit.isActive !== false);
       setFeatures(Array.isArray(serviceToEdit.features) ? serviceToEdit.features : []);
+      setProcessSteps(Array.isArray(serviceToEdit.processSteps) ? serviceToEdit.processSteps : []);
+      setSpecifications(Array.isArray(serviceToEdit.specifications) ? serviceToEdit.specifications : []);
     } else {
       // Reset form
       setTitle("");
@@ -87,9 +100,13 @@ export default function ServiceFormModal({
       setShortDescription("");
       setDescription("");
       setImage("");
+      setGalleryImages([]);
+      setGalleryUrlInput("");
       setPriority(1);
       setIsActive(true);
       setFeatures([]);
+      setProcessSteps([]);
+      setSpecifications([]);
     }
   }, [serviceToEdit, isOpen]);
 
@@ -154,6 +171,61 @@ export default function ServiceFormModal({
     setFeatures(features.filter((_, idx) => idx !== idxToRemove));
   };
 
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const validation = validateMediaFile(file);
+    if (!validation.valid) {
+      toast.error(validation.error || "Invalid image file");
+      return;
+    }
+    try {
+      setIsUploadingGallery(true);
+      const res = await uploadCatalogueImage(file, "services");
+      if (res.success && res.downloadUrl) {
+        setGalleryImages((prev) => [...prev, res.downloadUrl!]);
+        toast.success("Showcase image added to service gallery!");
+      } else {
+        toast.error(res.error || "Failed to upload gallery image.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Gallery upload error.");
+    } finally {
+      setIsUploadingGallery(false);
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const trimmed = galleryUrlInput.trim();
+    if (!trimmed) return;
+    if (!galleryImages.includes(trimmed)) {
+      setGalleryImages((prev) => [...prev, trimmed]);
+    }
+    setGalleryUrlInput("");
+  };
+
+  const handleInsertDefaultProcessSteps = () => {
+    setProcessSteps([
+      {
+        title: "01. Technical Assessment & Site Inspection",
+        description: "Evaluate site conditions, substrate requirements, and project timeline.",
+      },
+      {
+        title: "02. Specification & Material Preparation",
+        description: "Prepare verified industrial materials and surface prep tooling.",
+      },
+      {
+        title: "03. Precision Execution & Supervision",
+        description: "Certified OSVID specialists execute with strict quality checkpoints.",
+      },
+      {
+        title: "04. Testing, Cure Verification & Handover",
+        description: "Final quality inspection and formal client handover with support.",
+      },
+    ]);
+    toast.success("Default 4-step execution breakdown loaded!");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -179,9 +251,12 @@ export default function ServiceFormModal({
         shortDescription: shortDescription.trim() || description.trim().slice(0, 160),
         description: description.trim() || shortDescription.trim(),
         image: image.trim() || "/images/placeholder.webp",
+        galleryImages,
         priority: Number(priority) || 1,
         isActive,
         features,
+        processSteps: processSteps.filter((s) => s.title.trim() || s.description.trim()),
+        specifications: specifications.filter((sp) => sp.label.trim() && sp.value.trim()),
       });
 
       if (res.success) {
@@ -486,6 +561,173 @@ export default function ServiceFormModal({
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Service Showcase Gallery Images */}
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Service Gallery Images (Optional Showcase)
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
+                  <Upload size={12} />
+                  <span>{isUploadingGallery ? "Uploading..." : "Upload Image"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={isUploadingGallery}
+                    onChange={handleGalleryUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={galleryUrlInput}
+                  onChange={(e) => setGalleryUrlInput(e.target.value)}
+                  placeholder="Or paste gallery image URL (https://...)"
+                  className="flex-1 h-9 px-3 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-orange-500"
+                />
+                <Button
+                  type="button"
+                  onClick={handleAddGalleryUrl}
+                  className="h-9 px-3.5 rounded-xl text-xs font-bold bg-osvid-lime hover:bg-[#4d6d03] text-white cursor-pointer"
+                >
+                  <Plus size={14} className="mr-1" /> Add
+                </Button>
+              </div>
+              {galleryImages.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                  {galleryImages.map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      className="relative aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 bg-white"
+                    >
+                      <Image src={imgUrl} alt={`Service Gallery ${idx + 1}`} fill className="object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setGalleryImages((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
+                        title="Remove image"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Step-by-Step Execution Process */}
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Step-by-Step Execution Breakdown (Optional)
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleInsertDefaultProcessSteps}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Sparkles size={12} /> Load 4-Step Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProcessSteps((prev) => [...prev, { title: "", description: "" }])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    <Plus size={12} /> Add Step
+                  </button>
+                </div>
+              </div>
+              {processSteps.map((step, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={step.title}
+                      onChange={(e) =>
+                        setProcessSteps((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
+                        )
+                      }
+                      placeholder={`Step ${idx + 1} Title`}
+                      className="flex-1 h-8 px-3 text-xs font-bold rounded-lg border border-slate-200 focus:border-orange-500 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProcessSteps((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                      title="Remove step"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={step.description}
+                    onChange={(e) =>
+                      setProcessSteps((prev) =>
+                        prev.map((s, i) => (i === idx ? { ...s, description: e.target.value } : s))
+                      )
+                    }
+                    placeholder="Explain what happens during this step..."
+                    className="w-full p-2.5 text-xs rounded-lg border border-slate-200 focus:border-orange-500 outline-none"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Technical Specifications */}
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Technical Specifications Table (Optional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSpecifications((prev) => [...prev, { label: "", value: "" }])}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <Plus size={12} /> Add Spec Row
+                </button>
+              </div>
+              {specifications.map((spec, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={spec.label}
+                    onChange={(e) =>
+                      setSpecifications((prev) =>
+                        prev.map((sp, i) => (i === idx ? { ...sp, label: e.target.value } : sp))
+                      )
+                    }
+                    placeholder="Label (e.g. Turnaround)"
+                    className="w-1/3 h-9 px-3 text-xs font-bold rounded-lg border border-slate-200 bg-white focus:border-orange-500 outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={spec.value}
+                    onChange={(e) =>
+                      setSpecifications((prev) =>
+                        prev.map((sp, i) => (i === idx ? { ...sp, value: e.target.value } : sp))
+                      )
+                    }
+                    placeholder="Value (e.g. 24-72 hours nationwide)"
+                    className="flex-1 h-9 px-3 text-xs rounded-lg border border-slate-200 bg-white focus:border-orange-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSpecifications((prev) => prev.filter((_, i) => i !== idx))}
+                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                    title="Remove specification"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
 

@@ -2374,11 +2374,14 @@ export function subscribeToServices(
           description: (data.description || "").replace(/—/g, "-"),
           shortDescription: (data.shortDescription || "").replace(/—/g, "-"),
           image: data.image || data.imageUrl || "/images/placeholder.webp",
+          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : undefined,
           priority: Number(data.priority) || 1,
           isActive: data.isActive !== false,
           published: data.isActive !== false,
           isPublished: data.isActive !== false,
           features: Array.isArray(data.features) ? data.features : [],
+          processSteps: Array.isArray(data.processSteps) ? data.processSteps : undefined,
+          specifications: Array.isArray(data.specifications) ? data.specifications : undefined,
           createdAt: data.createdAt || new Date().toISOString(),
           updatedAt: data.updatedAt || new Date().toISOString(),
         };
@@ -2401,9 +2404,12 @@ export async function saveServiceToDb(
     description: string;
     shortDescription?: string;
     image?: string;
+    galleryImages?: string[];
     priority?: number;
     isActive?: boolean;
     features?: string[];
+    processSteps?: Array<{ title: string; description: string }>;
+    specifications?: Array<{ label: string; value: string }>;
   }
 ): Promise<{ success: boolean; id?: string; error?: string }> {
   try {
@@ -2418,11 +2424,30 @@ export async function saveServiceToDb(
       description: serviceData.description.trim().replace(/—/g, "-"),
       shortDescription: (serviceData.shortDescription || "").trim().replace(/—/g, "-"),
       image: serviceData.image || "/images/placeholder.webp",
+      galleryImages: Array.isArray(serviceData.galleryImages)
+        ? serviceData.galleryImages.map((u) => u.trim()).filter(Boolean)
+        : [],
       priority: Number(serviceData.priority) || 1,
       isActive: serviceData.isActive !== false,
       published: serviceData.isActive !== false,
       isPublished: serviceData.isActive !== false,
       features: Array.isArray(serviceData.features) ? serviceData.features.map((f) => f.trim()).filter(Boolean) : [],
+      processSteps: Array.isArray(serviceData.processSteps)
+        ? serviceData.processSteps
+            .filter((s) => s.title.trim() || s.description.trim())
+            .map((s) => ({
+              title: s.title.trim().replace(/—/g, "-"),
+              description: s.description.trim().replace(/—/g, "-"),
+            }))
+        : [],
+      specifications: Array.isArray(serviceData.specifications)
+        ? serviceData.specifications
+            .filter((sp) => sp.label.trim() && sp.value.trim())
+            .map((sp) => ({
+              label: sp.label.trim().replace(/—/g, "-"),
+              value: sp.value.trim().replace(/—/g, "-"),
+            }))
+        : [],
       updatedAt: new Date().toISOString(),
     });
 
