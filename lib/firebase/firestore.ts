@@ -1950,6 +1950,25 @@ export async function bulkDeleteProductsInDb(productIds: string[]): Promise<Muta
       batch.delete(pRef);
     }
     await batch.commit();
+
+    if (typeof window !== "undefined") {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (token) {
+          await Promise.all(
+            productIds.map((id) =>
+              fetch(`/api/admin/products?id=${encodeURIComponent(id)}`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${token}` },
+              }).catch(() => {})
+            )
+          );
+        }
+      } catch {
+        // Ignore on static hosting
+      }
+    }
+
     return { success: true };
   } catch (err: any) {
     console.error("Bulk delete products error:", err);

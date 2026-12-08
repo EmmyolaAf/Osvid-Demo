@@ -23,6 +23,23 @@ service cloud.firestore {
         );
     }
 
+    function isDesignatedAdminEmail() {
+      return isAuthenticated() &&
+        request.auth.token.email != null && (
+          request.auth.token.email.lower() in [
+            'osvidbusinesses@gmail.com',
+            'hon.davidson61@gmail.com',
+            'admin@osvid.com',
+            'admin@osvidcompany.com',
+            'admin@osvid.com.ng',
+            'info@osvidcompany.com',
+            'sales@osvid.ng'
+          ] ||
+          request.auth.token.email.lower().matches('.*@osvidcompany\\.com$') ||
+          request.auth.token.email.lower().matches('.*@osvid\\.ng$')
+        );
+    }
+
     function userDocExists() {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
@@ -31,20 +48,23 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Live staff verification: must have an existing profile with isActive == true
+    // Live staff verification: must have an existing profile not explicitly deactivated
     function isLiveActiveStaff() {
-      return isSuperAdmin() || (
+      return isSuperAdmin() || isDesignatedAdminEmail() || (
         isAuthenticated() &&
         userDocExists() &&
-        getUserData().isActive == true
+        (!('isActive' in getUserData()) || getUserData().isActive == true)
       );
     }
 
-    // Admin requires live active profile with role == 'admin' (or primary Super Admin)
+    // Admin requires live active admin profile, custom admin claim, or designated admin email
     function isAdmin() {
-      return isSuperAdmin() || (
-        isLiveActiveStaff() &&
-        (getUserData().role == 'admin' || getUserData().role == 'super_admin')
+      return isSuperAdmin() || isDesignatedAdminEmail() || (
+        isAuthenticated() && (
+          request.auth.token.role == 'admin' ||
+          request.auth.token.role == 'super_admin' ||
+          (isLiveActiveStaff() && (getUserData().role == 'admin' || getUserData().role == 'super_admin'))
+        )
       );
     }
 

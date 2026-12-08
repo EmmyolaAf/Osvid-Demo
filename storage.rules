@@ -19,6 +19,23 @@ service firebase.storage {
         );
     }
 
+    function isDesignatedAdminEmail() {
+      return isAuthenticated() &&
+        request.auth.token.email != null && (
+          request.auth.token.email.lower() in [
+            'osvidbusinesses@gmail.com',
+            'hon.davidson61@gmail.com',
+            'admin@osvid.com',
+            'admin@osvidcompany.com',
+            'admin@osvid.com.ng',
+            'info@osvidcompany.com',
+            'sales@osvid.ng'
+          ] ||
+          request.auth.token.email.lower().matches('.*@osvidcompany\\.com$') ||
+          request.auth.token.email.lower().matches('.*@osvid\\.ng$')
+        );
+    }
+
     // Live Firestore user profile checks for storage authorization
     function userDocExists() {
       return firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
@@ -29,17 +46,20 @@ service firebase.storage {
     }
 
     function isLiveActiveStaff() {
-      return isSuperAdmin() || (
+      return isSuperAdmin() || isDesignatedAdminEmail() || (
         isAuthenticated() &&
         userDocExists() &&
-        getUserData().isActive == true
+        (!('isActive' in getUserData()) || getUserData().isActive == true)
       );
     }
 
     function isAdmin() {
-      return isSuperAdmin() || (
-        isLiveActiveStaff() &&
-        getUserData().role == 'admin'
+      return isSuperAdmin() || isDesignatedAdminEmail() || (
+        isAuthenticated() && (
+          request.auth.token.role == 'admin' ||
+          request.auth.token.role == 'super_admin' ||
+          (isLiveActiveStaff() && (getUserData().role == 'admin' || getUserData().role == 'super_admin'))
+        )
       );
     }
 
