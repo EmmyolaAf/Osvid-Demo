@@ -41,6 +41,7 @@ import formatCurrency from "@/helpers/formatCurrency";
 import OrderNotesDrawer from "@/components/dashboard/orders/OrderNotesDrawer";
 import OrderInvoiceModal from "@/components/dashboard/orders/OrderInvoiceModal";
 import ManualOrderModal from "@/components/dashboard/orders/ManualOrderModal";
+import PickupLocationsManager from "@/components/dashboard/orders/PickupLocationsManager";
 
 const WOO_ORDER_STATUSES: OrderStatus[] = [
   "pending",
@@ -61,6 +62,7 @@ export default function OrdersManagementPage() {
     userProfile?.role === "admin";
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [activeTab, setActiveTab] = useState<"orders" | "pickup">("orders");
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -369,26 +371,59 @@ export default function OrdersManagementPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Button
-            onClick={() => setIsManualOrderOpen(true)}
-            size="sm"
-            className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold gap-1.5 h-9 px-4 shadow-sm shadow-orange-600/20"
-          >
-            <Plus size={14} />
-            New Manual Order
-          </Button>
+          <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200 mr-1">
+            <button
+              onClick={() => setActiveTab("orders")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeTab === "orders"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Orders &amp; Shipments
+            </button>
+            <button
+              onClick={() => setActiveTab("pickup")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === "pickup"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <MapPin size={13} />
+              Pickup Locations
+            </button>
+          </div>
 
-          <Button
-            onClick={loadOrders}
-            variant="outline"
-            size="sm"
-            className="rounded-xl text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-50 gap-2 h-9 px-3"
-          >
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            Refresh
-          </Button>
+          {activeTab === "orders" && (
+            <>
+              <Button
+                onClick={() => setIsManualOrderOpen(true)}
+                size="sm"
+                className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold gap-1.5 h-9 px-4 shadow-sm shadow-orange-600/20"
+              >
+                <Plus size={14} />
+                New Manual Order
+              </Button>
+
+              <Button
+                onClick={loadOrders}
+                variant="outline"
+                size="sm"
+                className="rounded-xl text-xs font-bold border-slate-200 text-slate-700 hover:bg-slate-50 gap-2 h-9 px-3"
+              >
+                <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+                Refresh
+              </Button>
+            </>
+          )}
         </div>
       </div>
+
+      {activeTab === "pickup" ? (
+        <PickupLocationsManager />
+      ) : (
+      <>
 
       {/* Filters and Search */}
       <div className="flex flex-col lg:flex-row items-center justify-between gap-3">
@@ -941,6 +976,8 @@ export default function OrdersManagementPage() {
         isOpen={Boolean(invoiceOrder)}
         onClose={() => setInvoiceOrder(null)}
       />
+      </>
+      )}
     </div>
   );
 }

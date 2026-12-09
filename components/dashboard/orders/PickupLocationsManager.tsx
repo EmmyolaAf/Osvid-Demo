@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-export default function PickupLocationsDashboardPage() {
+export default function PickupLocationsManager() {
   const { userProfile, isAdmin, isSuperAdmin } = useAuth();
   const [locations, setLocations] = useState<PickupLocationRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,72 +199,68 @@ export default function PickupLocationsDashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-            <MapPin size={22} />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              Pickup Locations
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Add, edit, or toggle official pickup addresses shown to customers during checkout
-            </p>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">
+            Official Storefront Pickup Hubs
+          </h2>
+          <p className="text-xs text-slate-500">
+            Add, edit, hide, or remove pickup addresses available to customers at checkout.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {locations.length === 0 && canEditLocations && (
             <Button
               variant="outline"
+              size="sm"
               onClick={handleSeedDefaults}
               disabled={seeding}
-              className="rounded-xl text-xs font-bold h-10 px-4 border-slate-300"
+              className="rounded-xl text-xs font-bold h-9 px-3 border-slate-300"
             >
               {seeding ? (
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
               ) : (
-                <Sparkles className="w-4 h-4 mr-1.5 text-orange-600" />
+                <Sparkles className="w-3.5 h-3.5 mr-1.5 text-orange-600" />
               )}
               Restore Default 4 Hubs
             </Button>
           )}
           {canEditLocations && (
             <Button
+              size="sm"
               onClick={openAddModal}
-              className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-md shadow-orange-600/20 flex items-center gap-2 h-10 px-4 text-xs"
+              className="bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-sm shadow-orange-600/20 flex items-center gap-1.5 h-9 px-4 text-xs"
             >
-              <Plus size={16} />
+              <Plus size={14} />
               <span>Add Pickup Location</span>
             </Button>
           )}
         </div>
       </div>
 
-      {/* Locations Grid */}
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 py-16 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="w-8 h-8 text-orange-600 animate-spin" />
+        <div className="bg-white rounded-2xl border border-slate-200 py-14 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-7 h-7 text-orange-600 animate-spin" />
           <p className="text-xs text-slate-500 font-medium">
             Loading pickup hubs from Firestore...
           </p>
         </div>
       ) : locations.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center px-4">
-          <Store className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800">
+        <div className="bg-white rounded-2xl border border-slate-200 py-14 text-center px-4">
+          <Store className="w-11 h-11 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-sm font-bold text-slate-800">
             No custom pickup locations configured yet
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-5">
+          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
             Restore the 4 default company pickup addresses to edit them here, or add a brand-new pickup branch.
           </p>
           {canEditLocations && (
             <div className="flex items-center justify-center gap-3">
               <Button
                 variant="outline"
+                size="sm"
                 onClick={handleSeedDefaults}
                 disabled={seeding}
                 className="rounded-xl text-xs font-bold"
@@ -272,6 +268,7 @@ export default function PickupLocationsDashboardPage() {
                 Restore Default 4 Hubs
               </Button>
               <Button
+                size="sm"
                 onClick={openAddModal}
                 className="bg-orange-600 hover:bg-orange-700 text-white rounded-xl text-xs font-bold"
               >
@@ -288,21 +285,21 @@ export default function PickupLocationsDashboardPage() {
             return (
               <div
                 key={loc.id}
-                className={`bg-white rounded-2xl border p-5 shadow-sm transition-all flex flex-col justify-between gap-4 ${
+                className={`bg-white rounded-2xl border p-5 shadow-xs transition-all flex flex-col justify-between gap-4 ${
                   isActive ? "border-slate-200" : "border-slate-200/70 opacity-75 bg-slate-50"
                 }`}
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
                       <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                           isActive
                             ? "bg-orange-100 text-orange-600"
                             : "bg-slate-200 text-slate-500"
                         }`}
                       >
-                        <Store size={18} />
+                        <Store size={17} />
                       </div>
                       <div>
                         <h3 className="font-bold text-sm text-slate-900 leading-snug">

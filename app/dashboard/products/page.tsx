@@ -300,9 +300,9 @@ export default function ProductsManagementPage() {
           toast.error(res.error || "Failed to delete products.");
           return;
         }
+        setProducts((prev) => prev.filter((p) => !selectedProductIds.includes(p.id)));
         toast.success(`Deleted ${selectedProductIds.length} products.`);
         setSelectedProductIds([]);
-        loadData();
       } catch (err: any) {
         toast.error(err?.message || "Bulk delete failed.");
       }
@@ -316,9 +316,11 @@ export default function ProductsManagementPage() {
         toast.error(res.error || "Failed to update products.");
         return;
       }
+      setProducts((prev) =>
+        prev.map((p) => (selectedProductIds.includes(p.id) ? { ...p, isActive } : p))
+      );
       toast.success(`Updated ${selectedProductIds.length} products to ${isActive ? "Active" : "Draft"}.`);
       setSelectedProductIds([]);
-      loadData();
     } catch (err: any) {
       toast.error(err?.message || "Bulk update failed.");
     }

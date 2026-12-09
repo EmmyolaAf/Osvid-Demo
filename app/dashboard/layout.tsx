@@ -33,7 +33,6 @@ import {
   Mail,
   User,
   BookOpen,
-  MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -201,12 +200,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               href: "/dashboard/orders",
               icon: ShoppingBag,
               allowed: isAdmin || Boolean(perms?.canManageOrders),
-            },
-            {
-              title: "Pickup Locations",
-              href: "/dashboard/pickup-locations",
-              icon: MapPin,
-              allowed: isAdmin || Boolean(perms?.canManageOrders) || Boolean(perms?.canManageWebsite),
             },
             {
               title: "CRM & Inquiries",

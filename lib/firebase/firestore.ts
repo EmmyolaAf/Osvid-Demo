@@ -582,16 +582,34 @@ export async function updateOrderInDb(
 ): Promise<MutationResult<Order>> {
   try {
     const orderRef = doc(db, "orders", orderId);
-    const cleanUpdates = cleanFirestoreData({
+    const payload: Record<string, any> = cleanFirestoreData({
       ...updates,
       updatedAt: new Date().toISOString(),
     });
+    if ("trackingNumber" in updates && (updates.trackingNumber === undefined || updates.trackingNumber === "")) {
+      payload.trackingNumber = deleteField();
+    }
+    if ("notes" in updates && (updates.notes === undefined || updates.notes === "")) {
+      payload.notes = deleteField();
+    }
 
     await withDbTimeout(
-      setDoc(orderRef, cleanUpdates, { merge: true }),
+      setDoc(orderRef, payload, { merge: true }),
       12000,
       "Failed to update order in Firestore."
     );
+
+    // Mirror status/notes updates if a quote_requests record shares this ID
+    try {
+      const rfqRef = doc(db, "quote_requests", orderId);
+      const rfqSnap = await getDoc(rfqRef);
+      if (rfqSnap.exists()) {
+        await updateDoc(rfqRef, payload);
+      }
+    } catch {
+      // Non-fatal mirror sync
+    }
+
     return { success: true };
   } catch (error: any) {
     console.error("Error updating order in Firestore:", error);
@@ -608,11 +626,16 @@ export async function deleteOrderFromDb(orderId: string): Promise<MutationResult
       "Failed to delete order from Firestore."
     );
 
-    // Also remove from quote_requests if mirrored
-    try {
-      const rfqRef = doc(db, "quote_requests", orderId);
-      await deleteDoc(rfqRef);
-    } catch {}
+    // Also remove from quote_requests if mirrored or sourced from quote_requests
+    const rfqRef = doc(db, "quote_requests", orderId);
+    const rfqSnap = await getDoc(rfqRef).catch(() => null);
+    if (rfqSnap?.exists()) {
+      await withDbTimeout(
+        deleteDoc(rfqRef),
+        12000,
+        "Failed to delete mirrored quote request."
+      );
+    }
 
     return { success: true };
   } catch (error: any) {
@@ -1023,12 +1046,38 @@ export async function saveProductToDb(
       const rawDiscount: any = productData.discountPrice;
       if (rawDiscount !== undefined && rawDiscount !== null && rawDiscount !== "" && !isNaN(Number(rawDiscount))) {
         updatePayload.discountPrice = Number(rawDiscount);
-      } else if (rawDiscount === null || rawDiscount === "" || rawDiscount === 0) {
+      } else {
         updatePayload.discountPrice = deleteField();
       }
 
+      // Explicitly delete cleared optional fields so updateDoc removes old values in Firestore
+      const optionalFields = [
+        "barcode",
+        "weight",
+        "dimensions",
+        "shortDescription",
+        "saleStartDate",
+        "saleEndDate",
+        "pricingTierId",
+        "pricingTierName",
+        "pricingTiers",
+        "volumeDiscountThreshold",
+        "volumeDiscountPercentage",
+        "volumeUnit",
+        "pointsPerUnit",
+        "pointsThreshold",
+        "pointsDiscountPercentage",
+      ] as const;
+
+      const finalUpdatePayload: Record<string, any> = cleanFirestoreData(updatePayload);
+      for (const field of optionalFields) {
+        if (!(field in finalUpdatePayload)) {
+          finalUpdatePayload[field] = deleteField();
+        }
+      }
+
       await withDbTimeout(
-        updateDoc(docRef, cleanFirestoreData(updatePayload)),
+        updateDoc(docRef, finalUpdatePayload),
         15000,
         "Failed to save product: Firestore operation timed out."
       );

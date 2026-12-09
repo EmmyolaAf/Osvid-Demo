@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { FieldValue } from "firebase-admin/firestore";
 import { Product } from "@/types/auth";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAuthenticatedUser, AuthError } from "@/lib/server/auth";
@@ -228,6 +229,30 @@ export async function POST(req: NextRequest) {
     if (product.omitStock) {
       delete firestorePayload.stockQuantity;
       delete firestorePayload.createdAt;
+    }
+    if (product.id) {
+      const clearableFields = [
+        "discountPrice",
+        "barcode",
+        "weight",
+        "dimensions",
+        "saleStartDate",
+        "saleEndDate",
+        "pricingTierId",
+        "pricingTierName",
+        "pricingTiers",
+        "volumeDiscountThreshold",
+        "volumeDiscountPercentage",
+        "volumeUnit",
+        "pointsPerUnit",
+        "pointsThreshold",
+        "pointsDiscountPercentage",
+      ];
+      for (const field of clearableFields) {
+        if (!(field in firestorePayload)) {
+          firestorePayload[field] = FieldValue.delete();
+        }
+      }
     }
     await adminDb.collection("products").doc(id).set(firestorePayload, { merge: true });
 
