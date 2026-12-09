@@ -416,5 +416,25 @@ service cloud.firestore {
     match /guest_carts/{cartId} {
       allow read, write: if cartId.size() >= 16;
     }
+
+    // ===============================================================
+    // 12. CUSTOMER-ADMIN IN-APP MESSAGING (SUPPORT THREADS)
+    // ===============================================================
+    match /support_threads/{threadId} {
+      allow read: if (isAuthenticated() && (request.auth.uid == threadId || resource.data.customerUid == request.auth.uid)) ||
+        isAdmin() || hasManagerPermission('canManageCustomers') || hasManagerPermission('canManageOrders');
+      allow create: if isAuthenticated() && (request.auth.uid == threadId || isAdmin() || hasManagerPermission('canManageCustomers'));
+      allow update: if (isAuthenticated() && request.auth.uid == threadId) ||
+        isAdmin() || hasManagerPermission('canManageCustomers') || hasManagerPermission('canManageOrders');
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if (isAuthenticated() && request.auth.uid == threadId) ||
+          isAdmin() || hasManagerPermission('canManageCustomers') || hasManagerPermission('canManageOrders');
+        allow create: if (isAuthenticated() && request.auth.uid == threadId) ||
+          isAdmin() || hasManagerPermission('canManageCustomers') || hasManagerPermission('canManageOrders');
+        allow delete: if isAdmin();
+      }
+    }
   }
 }

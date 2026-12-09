@@ -170,7 +170,7 @@ export default function Header() {
                 <Link href={dashboardHref} className="hidden sm:inline-block">
                   <Button
                     size="sm"
-                    className="h-9 px-3.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                    className="h-9 px-3.5 rounded-lg text-xs font-semibold bg-[#0C1B6D] hover:bg-[#091557] text-white flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                   >
                     <LayoutDashboard size={14} />
                     <span>Dashboard</span>
@@ -274,15 +274,27 @@ export default function Header() {
               <div className="overflow-y-auto no-scrollbar flex-1 overscroll-contain flex flex-col justify-between">
                 {/* Navigation Links */}
                 <div className="p-4 space-y-1">
-                  {(isStaff || isSuperAdminUser) && (
+                  {isManagerOrAdmin ? (
                     <Link
                       href={dashboardHref}
                       onClick={closeMenu}
-                      className="px-4 py-3 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-between shadow-sm transition-colors mb-2"
+                      className="px-4 py-3 rounded-xl text-sm font-bold bg-[#0C1B6D] hover:bg-[#091557] text-white flex items-center justify-between shadow-sm transition-colors mb-2"
                     >
                       <div className="flex items-center gap-2">
                         <LayoutDashboard size={18} className="text-orange-400" />
                         <span>Dashboard</span>
+                      </div>
+                      <ChevronRight size={16} className="text-blue-200" />
+                    </Link>
+                  ) : (
+                    <Link
+                      href={user ? "/account" : "/login"}
+                      onClick={closeMenu}
+                      className="px-4 py-3 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-900 flex items-center justify-between shadow-xs transition-colors mb-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <User size={18} className="text-orange-600" />
+                        <span>{user ? "My Account" : "Sign In / Account"}</span>
                       </div>
                       <ChevronRight size={16} className="text-slate-400" />
                     </Link>

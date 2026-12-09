@@ -190,20 +190,20 @@ export function ProductFormModal({
 
   const steps = isVariable
     ? [
-        { id: "general", label: "1. General" },
-        { id: "variations", label: "2. Variations" },
-        { id: "pricing", label: "3. Pricing & Tax" },
-        { id: "inventory", label: "4. Inventory" },
-        { id: "media", label: "5. Media" },
-        { id: "linked", label: "6. Linked Products" },
-      ]
+      { id: "general", label: "1. General" },
+      { id: "variations", label: "2. Variations" },
+      { id: "pricing", label: "3. Pricing & Tax" },
+      { id: "inventory", label: "4. Inventory" },
+      { id: "media", label: "5. Media" },
+      { id: "linked", label: "6. Linked Products" },
+    ]
     : [
-        { id: "general", label: "1. General" },
-        { id: "pricing", label: "2. Pricing & Tax" },
-        { id: "inventory", label: "3. Inventory" },
-        { id: "media", label: "4. Media" },
-        { id: "linked", label: "5. Linked Products" },
-      ];
+      { id: "general", label: "1. General" },
+      { id: "pricing", label: "2. Pricing & Tax" },
+      { id: "inventory", label: "3. Inventory" },
+      { id: "media", label: "4. Media" },
+      { id: "linked", label: "5. Linked Products" },
+    ];
 
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const activeStep = steps[currentStepIndex]?.id || "general";
@@ -532,13 +532,12 @@ export function ProductFormModal({
                   key={st.id}
                   type="button"
                   onClick={() => setCurrentStepIndex(idx)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
-                    isCurrent
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : isPassed
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${isCurrent
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : isPassed
                       ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
                       : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                  }`}
+                    }`}
                 >
                   {isPassed ? <CheckCircle2 size={13} className="text-emerald-600" /> : null}
                   <span>{st.label}</span>
@@ -637,11 +636,10 @@ export function ProductFormModal({
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold text-slate-700">Short Summary (Card Preview)</Label>
                   <span
-                    className={`text-[10px] font-semibold ${
-                      shortDescription.length > 150 || (shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0) > 23
-                        ? "text-orange-600 font-bold"
-                        : "text-slate-400"
-                    }`}
+                    className={`text-[10px] font-semibold ${shortDescription.length > 150 || (shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0) > 23
+                      ? "text-orange-600 font-bold"
+                      : "text-slate-400"
+                      }`}
                   >
                     {shortDescription.length}/160 chars • {shortDescription.trim() ? shortDescription.trim().split(/\s+/).length : 0}/25 words
                   </span>
@@ -1600,11 +1598,10 @@ export function ProductFormModal({
                                   : [...upsellIds, p.id]
                               );
                             }}
-                            className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs border transition-colors ${
-                              isSelected
-                                ? "bg-orange-50 border-orange-300 font-bold text-orange-950"
-                                : "bg-slate-50/50 border-slate-200 hover:bg-slate-100 text-slate-700"
-                            }`}
+                            className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs border transition-colors ${isSelected
+                              ? "bg-orange-50 border-orange-300 font-bold text-orange-950"
+                              : "bg-slate-50/50 border-slate-200 hover:bg-slate-100 text-slate-700"
+                              }`}
                           >
                             <span>{p.name}</span>
                             <span className="font-mono text-[10px] text-slate-500">
@@ -1639,11 +1636,10 @@ export function ProductFormModal({
                                   : [...crossSellIds, p.id]
                               );
                             }}
-                            className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs border transition-colors ${
-                              isSelected
-                                ? "bg-indigo-50 border-indigo-300 font-bold text-indigo-950"
-                                : "bg-slate-50/50 border-slate-200 hover:bg-slate-100 text-slate-700"
-                            }`}
+                            className={`flex items-center justify-between p-2 rounded-xl cursor-pointer text-xs border transition-colors ${isSelected
+                              ? "bg-indigo-50 border-indigo-300 font-bold text-indigo-950"
+                              : "bg-slate-50/50 border-slate-200 hover:bg-slate-100 text-slate-700"
+                              }`}
                           >
                             <span>{p.name}</span>
                             <span className="font-mono text-[10px] text-slate-500">

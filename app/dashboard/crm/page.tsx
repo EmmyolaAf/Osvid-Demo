@@ -60,6 +60,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import CustomerMessagesInbox from "@/components/dashboard/crm/CustomerMessagesInbox";
 
 export default function AdminCrmPage() {
   const { user, userProfile, role, isAdmin, isSuperAdmin } = useAuth();
@@ -70,7 +71,8 @@ export default function AdminCrmPage() {
     role === "admin" ||
     userProfile?.role === "super_admin" ||
     userProfile?.role === "admin";
-  const [activeTab, setActiveTab] = useState<"quotes" | "contacts" | "newsletter" | "emails">("quotes");
+  const [activeTab, setActiveTab] = useState<"quotes" | "contacts" | "messages" | "newsletter" | "emails">("quotes");
+  const [unreadCustomerMsgs, setUnreadCustomerMsgs] = useState(0);
 
   // State: Quotes
   const [quotes, setQuotes] = useState<QuoteRequest[]>([]);
@@ -879,6 +881,23 @@ export default function AdminCrmPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab("messages")}
+          className={`flex items-center gap-2 py-3 px-3.5 font-semibold text-xs sm:text-sm border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            activeTab === "messages"
+              ? "border-orange-500 text-orange-600 bg-orange-50/50 rounded-t-lg"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Customer Messages</span>
+          {unreadCustomerMsgs > 0 && (
+            <span className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-600 text-white">
+              {unreadCustomerMsgs}
+            </span>
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab("newsletter")}
           className={`flex items-center gap-2 py-3 px-3.5 font-semibold text-xs sm:text-sm border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "newsletter"
@@ -908,6 +927,14 @@ export default function AdminCrmPage() {
           </span>
         </button>
       </div>
+
+      {activeTab === "messages" && user && (
+        <CustomerMessagesInbox
+          staffUid={user.uid}
+          staffName={userProfile?.displayName || user.displayName || user.email || "Support"}
+          onUnreadCountChange={setUnreadCustomerMsgs}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* TAB 1: QUOTE REQUESTS (RFQS) */}

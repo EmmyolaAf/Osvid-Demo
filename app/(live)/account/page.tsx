@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { saveUserProfile } from "@/lib/firebase/firestore";
 import { isSuperAdminEmail, isAdminEmail } from "@/lib/firebase/auth";
+import CustomerSupportChat from "@/components/account/CustomerSupportChat";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -274,6 +275,15 @@ export default function AccountPage() {
               </div>
             </form>
           </div>
+
+          {/* Direct In-App Messaging with Admin / Customer Relations */}
+          {user && (
+            <CustomerSupportChat
+              customerUid={user.uid}
+              customerName={userProfile?.displayName || user.displayName || user.email || "Customer"}
+              customerEmail={user.email || ""}
+            />
+          )}
         </div>
       </div>
     </ProtectedRoute>

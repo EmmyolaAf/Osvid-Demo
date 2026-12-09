@@ -503,14 +503,14 @@ export function OrderSummaryStep() {
           deliveryMethod: checkoutData.deliveryMethod === "shipping" ? "delivery" : "pickup",
           shippingAddress: checkoutData.shippingAddress
             ? {
-                fullName: checkoutData.contactInfo.name,
-                email: checkoutData.contactInfo.email,
-                phone: checkoutData.contactInfo.phone,
-                streetAddress: checkoutData.shippingAddress.streetAddress || "",
-                city: checkoutData.shippingAddress.city || "",
-                state: checkoutData.shippingAddress.state || "",
-                country: "Nigeria",
-              }
+              fullName: checkoutData.contactInfo.name,
+              email: checkoutData.contactInfo.email,
+              phone: checkoutData.contactInfo.phone,
+              streetAddress: checkoutData.shippingAddress.streetAddress || "",
+              city: checkoutData.shippingAddress.city || "",
+              state: checkoutData.shippingAddress.state || "",
+              country: "Nigeria",
+            }
             : undefined,
           items: checkoutItems.map((it) => {
             const effective = getEffectiveCartItemPrice(
@@ -642,8 +642,8 @@ export function OrderSummaryStep() {
       text: isQuoteLoading
         ? "Calculating latest prices..."
         : isQuoteError
-        ? "Recalculate Price"
-        : `Pay ${formatCurrency("NGN", quoteTotals.total)} with Paystack`,
+          ? "Recalculate Price"
+          : `Pay ${formatCurrency("NGN", quoteTotals.total)} with Paystack`,
       icon: isQuoteLoading ? (
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
       ) : isQuoteError ? (
@@ -808,11 +808,10 @@ export function OrderSummaryStep() {
                 onClick={handlePaymentClick}
                 disabled={paymentButtonConfig.disabled}
                 variant={paymentButtonConfig.variant}
-                className={`w-full py-5 rounded-2xl font-bold text-sm shadow-md transition-all ${
-                  paymentStatus === "idle"
-                    ? "bg-orange-600 hover:bg-orange-700 text-white shadow-orange-600/20"
-                    : ""
-                }`}
+                className={`w-full py-5 rounded-2xl font-bold text-sm shadow-md transition-all ${paymentStatus === "idle"
+                  ? "bg-orange-600 hover:bg-orange-700 text-white shadow-orange-600/20"
+                  : ""
+                  }`}
                 size="lg"
               >
                 {paymentButtonConfig.icon}
