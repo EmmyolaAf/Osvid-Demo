@@ -1152,69 +1152,23 @@ export default function ProductsManagementPage() {
                           </td>
 
                           <td className="py-3.5 px-5">
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => canManageInventory && handleQuickStockChange(p.id, p.stockQuantity, -10)}
-                                disabled={!canManageInventory}
-                                className={`w-6 h-6 rounded-lg border border-slate-200 text-[11px] font-bold flex items-center justify-center transition-colors ${
-                                  canManageInventory
-                                    ? "hover:bg-slate-100 text-slate-600"
-                                    : "opacity-40 cursor-not-allowed text-slate-400"
-                                }`}
-                                title={canManageInventory ? "Decrease by 10" : "Requires Inventory Management permission"}
-                              >
-                                -10
-                              </button>
-                              <button
-                                onClick={() => canManageInventory && handleQuickStockChange(p.id, p.stockQuantity, -1)}
-                                disabled={!canManageInventory}
-                                className={`w-6 h-6 rounded-lg border border-slate-200 text-[11px] font-bold flex items-center justify-center transition-colors ${
-                                  canManageInventory
-                                    ? "hover:bg-slate-100 text-slate-600"
-                                    : "opacity-40 cursor-not-allowed text-slate-400"
-                                }`}
-                                title={canManageInventory ? "Decrease by 1" : "Requires Inventory Management permission"}
-                              >
-                                -1
-                              </button>
-                              <span className="px-1.5 font-mono font-bold text-xs text-slate-800">
-                                {p.stockQuantity}
-                              </span>
-                              <button
-                                onClick={() => canManageInventory && handleQuickStockChange(p.id, p.stockQuantity, 1)}
-                                disabled={!canManageInventory}
-                                className={`w-6 h-6 rounded-lg border border-slate-200 text-[11px] font-bold flex items-center justify-center transition-colors ${
-                                  canManageInventory
-                                    ? "hover:bg-slate-100 text-slate-600"
-                                    : "opacity-40 cursor-not-allowed text-slate-400"
-                                }`}
-                                title={canManageInventory ? "Increase by 1" : "Requires Inventory Management permission"}
-                              >
-                                +1
-                              </button>
-                              <button
-                                onClick={() => canManageInventory && handleQuickStockChange(p.id, p.stockQuantity, 10)}
-                                disabled={!canManageInventory}
-                                className={`w-6 h-6 rounded-lg border text-[11px] font-bold flex items-center justify-center transition-colors ${
-                                  canManageInventory
-                                    ? "border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-600"
-                                    : "border-slate-200 opacity-40 cursor-not-allowed text-slate-400"
-                                }`}
-                                title={canManageInventory ? "Add 10" : "Requires Inventory Management permission"}
-                              >
-                                +10
-                              </button>
-                              {canManageInventory && (
-                                <button
-                                  onClick={() => openAdjustStockModal(p)}
-                                  className="ml-1.5 px-2 h-6 rounded-lg border border-slate-300 hover:border-orange-300 hover:bg-orange-50 text-[11px] font-semibold text-slate-700 hover:text-orange-700 flex items-center gap-1 transition-colors"
-                                  title="Deliberate stock adjustment (Restock, Correction, Damaged)"
-                                >
-                                  <SlidersHorizontal size={11} />
-                                  <span>Adjust</span>
-                                </button>
-                              )}
-                            </div>
+                            <button
+                              onClick={() => canManageInventory && openAdjustStockModal(p)}
+                              disabled={!canManageInventory}
+                              className={`px-3 h-8 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                                canManageInventory
+                                  ? "border-slate-300 hover:border-orange-300 hover:bg-orange-50 text-slate-700 hover:text-orange-700 cursor-pointer"
+                                  : "border-slate-200 opacity-40 cursor-not-allowed text-slate-400"
+                              }`}
+                              title={
+                                canManageInventory
+                                  ? "Open stock adjustment form"
+                                  : "Requires Inventory Management permission"
+                              }
+                            >
+                              <SlidersHorizontal size={12} />
+                              <span>Adjust</span>
+                            </button>
                           </td>
 
                           <td className="py-3.5 px-5 text-right">
