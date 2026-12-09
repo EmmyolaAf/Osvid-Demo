@@ -2772,3 +2772,172 @@ export async function toggleBlogPostStatusInDb(
     return { success: false, error: err?.message || "Failed to toggle blog post status." };
   }
 }
+
+// ==========================================
+// PICKUP LOCATIONS (HUBS & OUTLETS)
+// ==========================================
+
+export interface PickupLocationRecord {
+  id: string;
+  name: string;
+  address: string;
+  city?: string;
+  state?: string;
+  phone?: string;
+  businessHours?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export const DEFAULT_PICKUP_LOCATIONS: PickupLocationRecord[] = [
+  {
+    id: "badagry-branch",
+    name: "BADAGRY, LAGOS BRANCH (Head Office & Factory)",
+    address: "KM 41 Lagos-Badagry Expressway, Badagry, Lagos.",
+    city: "Badagry",
+    state: "Lagos",
+    businessHours: "Mon-Fri: 8am-5pm | Sat: 9am-2pm",
+    isActive: true,
+  },
+  {
+    id: "orile-outlet",
+    name: "ORILE OUTLET (Coker Market)",
+    address: "29 Alhaji Raimi Gbaja street, Marble line, Coker Market, by Odunade Building materials Market, Lagos.",
+    city: "Coker / Orile",
+    state: "Lagos",
+    businessHours: "Mon-Sat: 8am-5:30pm",
+    isActive: true,
+  },
+  {
+    id: "ojota-outlet",
+    name: "OJOTA CHEMICAL MARKET, MINI OUTLET",
+    address: "Shop 6 @ No. 3 Baale lane Off Agbadebo street chemical market, ojota, Lagos state.",
+    city: "Ojota",
+    state: "Lagos",
+    businessHours: "Mon-Sat: 8am-5pm",
+    isActive: true,
+  },
+  {
+    id: "anambra-outlet",
+    name: "ANAMBRA OUTLET (Ogidi / Onitsha Market)",
+    address: "Shop U60 Building Materials international, Market, Ogidi/Onitsha, Anambra state.",
+    city: "Ogidi / Onitsha",
+    state: "Anambra",
+    businessHours: "Mon-Sat: 8am-5pm",
+    isActive: true,
+  },
+];
+
+function mapPickupLocationDoc(d: any): PickupLocationRecord {
+  const data = d.data();
+  return {
+    id: d.id,
+    name: data.name || "",
+    address: data.address || "",
+    city: data.city || "",
+    state: data.state || "",
+    phone: data.phone || "",
+    businessHours: data.businessHours || "",
+    isActive: data.isActive !== false,
+    createdAt: data.createdAt || "",
+    updatedAt: data.updatedAt || "",
+  };
+}
+
+export async function getPickupLocationsFromDb(): Promise<PickupLocationRecord[]> {
+  try {
+    const snap = await withDbTimeout(
+      getDocs(collection(db, "pickup_locations")),
+      8000,
+      "Pickup locations query timed out"
+    );
+    const items = snap.docs.map(mapPickupLocationDoc);
+    items.sort((a, b) => a.name.localeCompare(b.name));
+    return items;
+  } catch (err) {
+    console.warn("Error loading pickup locations:", err);
+    return [];
+  }
+}
+
+export function subscribeToPickupLocations(
+  callback: (locations: PickupLocationRecord[]) => void,
+  onError?: (err: any) => void
+): () => void {
+  const q = query(collection(db, "pickup_locations"));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map(mapPickupLocationDoc);
+      items.sort((a, b) => a.name.localeCompare(b.name));
+      callback(items);
+    },
+    (err) => {
+      console.warn("Real-time pickup locations listener error:", err);
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function savePickupLocationToDb(
+  data: Partial<PickupLocationRecord>
+): Promise<MutationResult<PickupLocationRecord>> {
+  try {
+    if (!data.name?.trim()) {
+      return { success: false, error: "Pickup location name is required." };
+    }
+    if (!data.address?.trim()) {
+      return { success: false, error: "Pickup street address is required." };
+    }
+
+    const now = new Date().toISOString();
+    const id =
+      data.id?.trim() ||
+      data.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") +
+        "-" +
+        Date.now().toString().slice(-4);
+
+    const payload: PickupLocationRecord = cleanFirestoreData({
+      id,
+      name: data.name.trim(),
+      address: data.address.trim(),
+      city: data.city?.trim() || undefined,
+      state: data.state?.trim() || undefined,
+      phone: data.phone?.trim() || undefined,
+      businessHours: data.businessHours?.trim() || undefined,
+      isActive: data.isActive !== false,
+      createdAt: data.createdAt || now,
+      updatedAt: now,
+    });
+
+    await withDbTimeout(
+      setDoc(doc(db, "pickup_locations", id), payload, { merge: true }),
+      10000,
+      "Failed to save pickup location: Firestore operation timed out."
+    );
+
+    return { success: true, data: payload };
+  } catch (err: any) {
+    console.error("Save pickup location error:", err);
+    return { success: false, error: err?.message || "Failed to save pickup location." };
+  }
+}
+
+export async function deletePickupLocationFromDb(id: string): Promise<MutationResult> {
+  try {
+    if (!id) return { success: false, error: "Pickup location ID is required." };
+    await withDbTimeout(
+      deleteDoc(doc(db, "pickup_locations", id)),
+      10000,
+      "Failed to delete pickup location: Firestore operation timed out."
+    );
+    return { success: true };
+  } catch (err: any) {
+    console.error("Delete pickup location error:", err);
+    return { success: false, error: err?.message || "Failed to delete pickup location." };
+  }
+}

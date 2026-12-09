@@ -10,6 +10,7 @@ import {
 } from "react";
 import { CheckoutData, PickupLocation } from "@/types/checkout.type";
 import { validateContactInfo, validateShippingAddress } from "@/lib/checkout";
+import { subscribeToPickupLocations } from "@/lib/firebase/firestore";
 
 interface CheckoutContextType {
   checkoutData: CheckoutData;
@@ -74,10 +75,25 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     }
   }, [checkoutData]);
 
-  // Load pickup locations
+  // Load pickup locations dynamically from Firestore (falls back to official defaults if unseeded)
   useEffect(() => {
-    setPickupLocations(COMPANY_PICKUP_LOCATIONS);
-    setIsLoadingLocations(false);
+    setIsLoadingLocations(true);
+    const unsubscribe = subscribeToPickupLocations(
+      (locations) => {
+        if (locations.length > 0) {
+          const active = locations.filter((loc) => loc.isActive !== false);
+          setPickupLocations(active);
+        } else {
+          setPickupLocations(COMPANY_PICKUP_LOCATIONS);
+        }
+        setIsLoadingLocations(false);
+      },
+      () => {
+        setPickupLocations(COMPANY_PICKUP_LOCATIONS);
+        setIsLoadingLocations(false);
+      }
+    );
+    return () => unsubscribe();
   }, []);
 
   const updateCheckoutData = useCallback(
