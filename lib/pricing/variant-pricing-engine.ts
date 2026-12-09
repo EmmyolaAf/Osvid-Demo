@@ -162,16 +162,19 @@ export function calculateEffectiveVariantPrice(
 
       currentUnitPrice = promoPrice;
     }
-  } else if (variant?.salePrice !== undefined && Number(variant.salePrice) > 0 && Number(variant.salePrice) < currentUnitPrice) {
-    // Legacy / simple salePrice field compatibility
-    const saleVal = Number(variant.salePrice);
-    appliedFlashSale = {
-      discountType: "fixed_amount",
-      discountValue: currentUnitPrice - saleVal,
-      badgeText: "Sale Price",
-      savings: currentUnitPrice - saleVal,
-    };
-    currentUnitPrice = saleVal;
+  } else {
+    const rawSale = variant?.salePrice ?? (variant as any)?.discountPrice;
+    if (rawSale !== undefined && rawSale !== null && Number(rawSale) > 0 && Number(rawSale) < currentUnitPrice) {
+      // Legacy / simple salePrice or discountPrice field compatibility
+      const saleVal = Number(rawSale);
+      appliedFlashSale = {
+        discountType: "fixed_amount",
+        discountValue: currentUnitPrice - saleVal,
+        badgeText: "Sale Price",
+        savings: currentUnitPrice - saleVal,
+      };
+      currentUnitPrice = saleVal;
+    }
   }
 
   // 3. Volume Quantity Tier Evaluation

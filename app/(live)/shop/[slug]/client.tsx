@@ -98,7 +98,9 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
 
   // Dynamic values depending on variable vs simple product
   const basePrice = selectedVariation ? selectedVariation.price : product.price;
-  const salePrice = selectedVariation ? selectedVariation.salePrice : product.discountPrice;
+  const salePrice = selectedVariation
+    ? (selectedVariation.discountPrice ?? selectedVariation.salePrice)
+    : product.discountPrice;
   const hasDiscount = salePrice !== undefined && salePrice > 0 && salePrice < basePrice;
   const currentPrice = hasDiscount ? salePrice! : basePrice;
   const discountPercent = hasDiscount

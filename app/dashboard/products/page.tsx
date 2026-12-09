@@ -1105,17 +1105,25 @@ export default function ProductsManagementPage() {
 
                           <td className="py-3.5 px-5 font-bold text-slate-900 text-xs sm:text-sm">
                             {p.productType === "variable" && Array.isArray(p.variations) && p.variations.length > 0 ? (() => {
-                              const prices = p.variations.map((v) => Number(v.price) || 0).filter((n) => n >= 0);
+                              const prices = p.variations
+                                .map((v) => {
+                                  const reg = Number(v.price) || 0;
+                                  const sale = Number(v.discountPrice || v.salePrice || 0);
+                                  return sale > 0 && sale < reg ? sale : reg;
+                                })
+                                .filter((n) => n >= 0);
                               const minP = Math.min(...prices);
                               const maxP = Math.max(...prices);
                               return minP !== maxP ? `${formatNaira(minP)} – ${formatNaira(maxP)}` : formatNaira(minP);
-                            })() : (
+                            })() : p.discountPrice && p.discountPrice < p.price ? (
+                              <>
+                                <span className="text-slate-900">{formatNaira(p.discountPrice)}</span>
+                                <span className="block text-[10px] text-slate-400 line-through font-normal">
+                                  {formatNaira(p.price)}
+                                </span>
+                              </>
+                            ) : (
                               formatNaira(p.price)
-                            )}
-                            {p.discountPrice && (
-                              <span className="block text-[10px] text-slate-400 line-through font-normal">
-                                {formatNaira(p.discountPrice)}
-                              </span>
                             )}
                             {p.pricingTierName && (
                               <span className="block mt-1 text-[10px] font-semibold text-orange-700 bg-orange-100/80 border border-orange-200 px-1.5 py-0.5 rounded w-fit">

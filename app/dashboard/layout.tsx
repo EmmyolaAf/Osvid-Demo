@@ -185,7 +185,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           sectionTitle: "Pricing & Promotions",
           items: [
             {
-              title: "Discounts & Coupons",
+              title: "Discounts & Cart Points",
               href: "/dashboard/discounts",
               icon: Tag,
               allowed: isAdmin || Boolean(perms?.canManageDiscounts),

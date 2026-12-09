@@ -116,11 +116,25 @@ export default function ProductCard({
     if (!isVariableProduct || !Array.isArray(product.variations) || product.variations.length === 0) {
       return null;
     }
-    const prices = product.variations
-      .map((v: any) => Number(v.discountPrice || v.salePrice || v.price || 0))
+    const regularPrices = product.variations
+      .map((v: any) => Number(v.regularPrice || v.price || 0))
       .filter((n: number) => n > 0);
-    if (prices.length === 0) return null;
-    return { min: Math.min(...prices), max: Math.max(...prices) };
+    const salePrices = product.variations
+      .map((v: any) => {
+        const reg = Number(v.regularPrice || v.price || 0);
+        const sale = Number(v.discountPrice || v.salePrice || 0);
+        return sale > 0 && sale < reg ? sale : reg;
+      })
+      .filter((n: number) => n > 0);
+    if (salePrices.length === 0) return null;
+    const hasSale = regularPrices.some((reg: number, idx: number) => salePrices[idx] < reg);
+    return {
+      min: Math.min(...salePrices),
+      max: Math.max(...salePrices),
+      regMin: Math.min(...regularPrices),
+      regMax: Math.max(...regularPrices),
+      hasSale,
+    };
   }, [isVariableProduct, product.variations]);
 
   // Determine effective display price
@@ -396,7 +410,9 @@ export default function ProductCard({
       try {
         for (const v of selectedVars) {
           const qty = varQuantities[v.id] || 1;
-          const vPrice = Number(v.discountPrice || v.salePrice || v.price || displayPrice || 0);
+          const vRegularPrice = Number(v.regularPrice || v.price || displayPrice || 0);
+          const vSaleRaw = Number(v.discountPrice || v.salePrice || 0);
+          const vSalePrice = vSaleRaw > 0 && vSaleRaw < vRegularPrice ? vSaleRaw : undefined;
           const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || "Option";
           const cartItem: Omit<CartItem, "cartItemId" | "quantity"> = {
             id: product.id,
@@ -420,9 +436,13 @@ export default function ProductCard({
             pointsDiscountPercentage: v.pointsDiscountPercentage !== undefined ? Number(v.pointsDiscountPercentage) : product.pointsDiscountPercentage,
             isPointsEligible: product.isPointsEligible,
             priceData: {
-              price: vPrice,
+              price: vRegularPrice,
+              ...(vSalePrice !== undefined ? { discountedPrice: vSalePrice } : {}),
               currency,
-              formatted: { price: formatCurrency(currency, vPrice) },
+              formatted: {
+                price: formatCurrency(currency, vRegularPrice),
+                ...(vSalePrice !== undefined ? { discountedPrice: formatCurrency(currency, vSalePrice) } : {}),
+              },
             },
           };
           await addToCart(cartItem, qty);
@@ -755,11 +775,20 @@ export default function ProductCard({
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
               {variationPriceRange ? (
-                <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
-                  {variationPriceRange.min !== variationPriceRange.max
-                    ? `${formatCurrency(currency, variationPriceRange.min)} – ${formatCurrency(currency, variationPriceRange.max)}`
-                    : formatCurrency(currency, variationPriceRange.min)}
-                </span>
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
+                    {variationPriceRange.min !== variationPriceRange.max
+                      ? `${formatCurrency(currency, variationPriceRange.min)} – ${formatCurrency(currency, variationPriceRange.max)}`
+                      : formatCurrency(currency, variationPriceRange.min)}
+                  </span>
+                  {variationPriceRange.hasSale && (
+                    <span className="text-[11px] sm:text-xs text-slate-400 line-through font-medium">
+                      {variationPriceRange.regMin !== variationPriceRange.regMax
+                        ? `${formatCurrency(currency, variationPriceRange.regMin)} – ${formatCurrency(currency, variationPriceRange.regMax)}`
+                        : formatCurrency(currency, variationPriceRange.regMin)}
+                    </span>
+                  )}
+                </div>
               ) : displayPrice !== undefined && (
                 <>
                   <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
@@ -972,7 +1001,10 @@ export default function ProductCard({
                     {product.variations.map((v: any) => {
                       const vQty = varQuantities[v.id] || 0;
                       const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${v.id.slice(0, 6)}`;
-                      const vBasePrice = Number(v.discountPrice || v.salePrice || v.price || 0);
+                      const vRegPrice = Number(v.regularPrice || v.price || 0);
+                      const vSaleRaw = Number(v.discountPrice || v.salePrice || 0);
+                      const vHasSale = vSaleRaw > 0 && vSaleRaw < vRegPrice;
+                      const vBasePrice = vHasSale ? vSaleRaw : vRegPrice;
                       const vKickIn = Number(v.pointsKickInQty || product.pointsKickInQty || 0);
                       const vPtsPerUnit = Number(v.pointsPerUnit || 0);
                       const vThreshold = Number(v.pointsThreshold || 0);
@@ -980,8 +1012,8 @@ export default function ProductCard({
                       const vHasPts = product.isPointsEligible !== false && (vPtsPerUnit > 0 || vThreshold > 0);
                       const vEarned = calculateItemEarnedPoints(vQty, vPtsPerUnit, vKickIn);
                       const vResult = calculateEffectiveVariantPrice({
-                        baseProductPrice: vBasePrice,
-                        variant: { ...v, priceOverride: vBasePrice },
+                        baseProductPrice: vRegPrice,
+                        variant: { ...v, priceOverride: vRegPrice, salePrice: vHasSale ? vSaleRaw : undefined },
                         quantity: Math.max(1, vQty),
                         pointsKickInQty: vKickIn,
                         pointsPerUnit: vPtsPerUnit,
@@ -1006,9 +1038,9 @@ export default function ProductCard({
                                 <span className="font-black text-xs text-orange-600">
                                   {formatCurrency(currency, vQty > 0 ? vResult.unitPrice : vBasePrice)}
                                 </span>
-                                {vQty > 0 && vResult.unitPrice < vBasePrice && (
-                                  <span className="text-[10px] line-through text-slate-400">
-                                    {formatCurrency(currency, vBasePrice)}
+                                {(vHasSale || (vQty > 0 && vResult.unitPrice < vRegPrice)) && (
+                                  <span className="text-[10px] line-through text-slate-400 font-medium">
+                                    {formatCurrency(currency, vRegPrice)}
                                   </span>
                                 )}
                               </div>
