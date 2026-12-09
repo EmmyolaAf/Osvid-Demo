@@ -21,6 +21,28 @@ import {
 } from "@/lib/firebase/firestore";
 import { doc, getDoc, setDoc, deleteDoc, collection } from "firebase/firestore";
 
+const getCartVariationKey = (p: { variationId?: string; variant?: string }) =>
+  (p.variationId || p.variant || "default").trim().toLowerCase();
+
+function deduplicateCartItems(items: CartItem[]): CartItem[] {
+  if (!Array.isArray(items)) return [];
+  const map = new Map<string, CartItem>();
+  for (const item of items) {
+    if (!item || !item.id) continue;
+    const key = `${item.id}::${getCartVariationKey(item)}`;
+    const existing = map.get(key);
+    if (existing) {
+      map.set(key, {
+        ...existing,
+        quantity: existing.quantity + (Number(item.quantity) || 1),
+      });
+    } else {
+      map.set(key, { ...item, quantity: Math.max(1, Number(item.quantity) || 1) });
+    }
+  }
+  return Array.from(map.values());
+}
+
 const LOCAL_STORAGE_KEY = "osvid_persistent_cart_v2";
 const CART_META_KEY = "osvid_cart_meta_v2";
 const GUEST_CART_ID_KEY = "osvid_guest_cart_id_v1";
@@ -354,7 +376,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           setCartUpdatedAt(meta.updatedAt || null);
         }
 
-        setCart(Array.isArray(parsedItems) ? parsedItems : []);
+        setCart(deduplicateCartItems(Array.isArray(parsedItems) ? parsedItems : []));
       } catch (err) {
         setError("Failed to load cart data");
         console.error("Cart load error:", err);
@@ -551,12 +573,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       quantity: number = 1
     ) => {
       setCart((prevCart) => {
-        const getVarKey = (p: { variationId?: string; variant?: string }) =>
-          (p.variationId || p.variant || "default").trim().toLowerCase();
-        const targetKey = getVarKey(product);
+        const targetKey = getCartVariationKey(product);
 
         const existingIndex = prevCart.findIndex(
-          (item) => item.id === product.id && getVarKey(item) === targetKey
+          (item) => item.id === product.id && getCartVariationKey(item) === targetKey
         );
 
         if (existingIndex >= 0) {

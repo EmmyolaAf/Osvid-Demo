@@ -15,20 +15,21 @@ export default function WhatsAppButton() {
   const [isDragging, setIsDragging] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const dragStateRef = useRef<{
+  const positionRef = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
-    moved: boolean;
-    active: boolean;
   }>({
+    active: false,
+    moved: false,
     startX: 0,
     startY: 0,
     origX: 0,
     origY: 0,
-    moved: false,
-    active: false,
   });
 
   // Restore saved collapsed state & position
@@ -41,18 +42,95 @@ export default function WhatsAppButton() {
       if (savedPos) {
         const parsed = JSON.parse(savedPos);
         if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
-          const maxX = Math.max(16, window.innerWidth - 72);
-          const maxY = Math.max(16, window.innerHeight - 72);
-          setPosition({
+          const maxX = Math.max(12, window.innerWidth - 72);
+          const maxY = Math.max(12, window.innerHeight - 72);
+          const clamped = {
             x: Math.min(Math.max(12, parsed.x), maxX),
             y: Math.min(Math.max(12, parsed.y), maxY),
-          });
+          };
+          positionRef.current = clamped;
+          setPosition(clamped);
         }
       }
     } catch {
       // Ignore storage errors
     }
   }, []);
+
+  // Global window pointer move/up listeners so holding and dragging works reliably anywhere on screen
+  useEffect(() => {
+    const handleMove = (clientX: number, clientY: number) => {
+      if (!dragRef.current.active) return;
+      const dx = clientX - dragRef.current.startX;
+      const dy = clientY - dragRef.current.startY;
+      if (!dragRef.current.moved && Math.hypot(dx, dy) > 5) {
+        dragRef.current.moved = true;
+        setIsDragging(true);
+      }
+      if (dragRef.current.moved) {
+        const elWidth = containerRef.current?.offsetWidth || 60;
+        const elHeight = containerRef.current?.offsetHeight || 56;
+        const maxX = Math.max(12, window.innerWidth - elWidth - 12);
+        const maxY = Math.max(12, window.innerHeight - elHeight - 12);
+        const nextPos = {
+          x: Math.min(Math.max(12, dragRef.current.origX + dx), maxX),
+          y: Math.min(Math.max(12, dragRef.current.origY + dy), maxY),
+        };
+        positionRef.current = nextPos;
+        setPosition(nextPos);
+      }
+    };
+
+    const handleEnd = () => {
+      if (!dragRef.current.active) return;
+      dragRef.current.active = false;
+      setIsDragging(false);
+
+      if (dragRef.current.moved && positionRef.current) {
+        try {
+          localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(positionRef.current));
+        } catch {}
+        // Reset moved flag after click event phase completes
+        setTimeout(() => {
+          dragRef.current.moved = false;
+        }, 50);
+      }
+    };
+
+    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (dragRef.current.active && e.touches[0]) {
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", handleEnd);
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", handleEnd);
+    window.addEventListener("touchcancel", handleEnd);
+
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", handleEnd);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", handleEnd);
+      window.removeEventListener("touchcancel", handleEnd);
+    };
+  }, []);
+
+  const startDrag = (clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: clientX,
+      startY: clientY,
+      origX: rect.left,
+      origY: rect.top,
+    };
+  };
 
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -64,70 +142,29 @@ export default function WhatsAppButton() {
     } catch {}
   };
 
-  const handlePointerDown = (e: React.PointerEvent) => {
-    // Only primary mouse button or touch
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    dragStateRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: rect.left,
-      origY: rect.top,
-      moved: false,
-      active: true,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragStateRef.current.active) return;
-    const dx = e.clientX - dragStateRef.current.startX;
-    const dy = e.clientY - dragStateRef.current.startY;
-    if (!dragStateRef.current.moved && Math.hypot(dx, dy) > 6) {
-      dragStateRef.current.moved = true;
-      setIsDragging(true);
-    }
-    if (dragStateRef.current.moved) {
-      const elWidth = containerRef.current?.offsetWidth || 60;
-      const elHeight = containerRef.current?.offsetHeight || 56;
-      const maxX = Math.max(12, window.innerWidth - elWidth - 12);
-      const maxY = Math.max(12, window.innerHeight - elHeight - 12);
-      const nextX = Math.min(Math.max(12, dragStateRef.current.origX + dx), maxX);
-      const nextY = Math.min(Math.max(12, dragStateRef.current.origY + dy), maxY);
-      setPosition({ x: nextX, y: nextY });
-    }
-  };
-
-  const handlePointerUp = () => {
-    if (!dragStateRef.current.active) return;
-    const wasMoved = dragStateRef.current.moved;
-    dragStateRef.current.active = false;
-    setIsDragging(false);
-
-    if (wasMoved && position) {
-      try {
-        localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(position));
-      } catch {}
-    }
-  };
-
-  const handleLinkClick = (e: React.MouseEvent) => {
-    if (dragStateRef.current.moved) {
+  const handleActionClick = (e: React.MouseEvent) => {
+    if (dragRef.current.moved) {
       e.preventDefault();
       e.stopPropagation();
-      dragStateRef.current.moved = false;
     }
   };
 
   return (
     <div
       ref={containerRef}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        if (e.button === 0) {
+          e.preventDefault();
+          startDrag(e.clientX, e.clientY);
+        }
+      }}
+      onTouchStart={(e) => {
+        if (e.touches[0]) {
+          startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }}
       style={{
         ...(position
           ? { left: `${position.x}px`, top: `${position.y}px` }
@@ -136,7 +173,7 @@ export default function WhatsAppButton() {
       }}
       className={`fixed z-50 flex items-center select-none ${
         isDragging ? "cursor-grabbing scale-105" : "cursor-grab"
-      } transition-transform duration-150`}
+      }`}
     >
       {collapsed ? (
         <div className="relative group flex items-center">
@@ -144,18 +181,21 @@ export default function WhatsAppButton() {
             href={companyData.chatLink}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={handleLinkClick}
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            onClick={handleActionClick}
             style={{ backgroundColor: whatsappGreen }}
             className="w-12 h-12 rounded-full text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform"
             aria-label="Chat with us on WhatsApp"
-            title="Drag to move • Click to chat on WhatsApp"
+            title="Hold & drag to move • Click to chat on WhatsApp"
           >
             <FaWhatsapp size={24} className="text-white" />
           </a>
           <button
             type="button"
             onClick={toggleCollapsed}
-            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             aria-label="Expand WhatsApp button"
             title="Expand"
             className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-md hover:bg-slate-700 cursor-pointer"
@@ -169,8 +209,8 @@ export default function WhatsAppButton() {
           className="text-white rounded-full py-2.5 pl-3 pr-2.5 flex items-center gap-2 shadow-lg"
         >
           <span
-            className="text-white/70 hover:text-white cursor-grab active:cursor-grabbing hidden sm:flex items-center"
-            title="Drag to move anywhere on screen"
+            className="text-white/75 hover:text-white cursor-grab active:cursor-grabbing flex items-center"
+            title="Hold & drag to move anywhere on screen"
           >
             <GripVertical size={15} />
           </span>
@@ -179,7 +219,9 @@ export default function WhatsAppButton() {
             href={companyData.chatLink}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={handleLinkClick}
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            onClick={handleActionClick}
             className="flex items-center gap-2 pr-1"
             aria-label="Chat with us on WhatsApp"
           >
@@ -192,7 +234,8 @@ export default function WhatsAppButton() {
           <button
             type="button"
             onClick={toggleCollapsed}
-            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             aria-label="Collapse WhatsApp button"
             title="Collapse to icon"
             className="w-6 h-6 rounded-full bg-black/20 hover:bg-black/35 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
