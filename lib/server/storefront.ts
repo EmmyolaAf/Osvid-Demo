@@ -73,90 +73,88 @@ function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
   ]);
 }
 
+function mapServerProduct(d: QueryDocumentSnapshot<DocumentData>): Product {
+  const data = d.data();
+  return {
+    id: d.id,
+    name: data.name || "",
+    slug: data.slug || d.id,
+    description: data.description || "",
+    shortDescription: data.shortDescription || "",
+    productType: data.productType || "simple",
+    price: Number(data.price) || 0,
+    discountPrice:
+      data.discountPrice !== undefined && data.discountPrice !== null
+        ? Number(data.discountPrice)
+        : undefined,
+    stockQuantity: Number(data.stockQuantity) || 0,
+    reservedQuantity: Number(data.reservedQuantity) || 0,
+    manageStock: data.manageStock !== false,
+    stockStatus: data.stockStatus || "in_stock",
+    category: data.category || "General",
+    categorySlug: data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
+    imageUrl: data.imageUrl || "/images/placeholder.webp",
+    galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
+    unit: data.unit || "unit",
+    sku: data.sku || "",
+    isFeatured: Boolean(data.isFeatured),
+    isActive: data.isActive !== false,
+    features: Array.isArray(data.features) ? data.features : [],
+    specifications: data.specifications || {},
+    tags: Array.isArray(data.tags) ? data.tags : [],
+    suggestedProductIds: Array.isArray(data.suggestedProductIds) ? data.suggestedProductIds : [],
+    crossSellIds: Array.isArray(data.crossSellIds) ? data.crossSellIds : [],
+    upsellIds: Array.isArray(data.upsellIds) ? data.upsellIds : [],
+    attributes: Array.isArray(data.attributes) ? data.attributes : [],
+    variations: Array.isArray(data.variations) ? data.variations : [],
+    pricingTierId: data.pricingTierId,
+    pricingTierName: data.pricingTierName,
+    pricingTiers: data.pricingTiers,
+    volumeDiscountThreshold:
+      data.volumeDiscountThreshold !== undefined ? Number(data.volumeDiscountThreshold) : undefined,
+    volumeDiscountPercentage:
+      data.volumeDiscountPercentage !== undefined ? Number(data.volumeDiscountPercentage) : undefined,
+    volumeUnit: data.volumeUnit || undefined,
+    pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
+    pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
+    pointsDiscountPercentage:
+      data.pointsDiscountPercentage !== undefined ? Number(data.pointsDiscountPercentage) : undefined,
+    isPointsEligible: data.isPointsEligible !== false,
+    createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
+    updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString(),
+  };
+}
+
 /**
- * Fetch all active products, optionally filtered by category
+ * Fetch all active products from Firestore, optionally filtered by category.
+ * Never falls back to stale local JSON so deleted products never reappear.
  */
 export async function getServerProducts(
   categorySlug?: string
 ): Promise<StorefrontResult<Product[]>> {
   try {
     const snapshot = await withTimeout(
-      adminDb
-        .collection("products")
-        .where("isActive", "==", true)
-        .get()
+      adminDb.collection("products").get(),
+      8000
     );
-    let products: Product[] = [];
 
-    if (snapshot.docs.length > 0) {
-      products = snapshot.docs
-        .map((d: QueryDocumentSnapshot<DocumentData>) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            name: data.name || "",
-            slug: data.slug || d.id,
-            description: data.description || "",
-            shortDescription: data.shortDescription || "",
-            productType: data.productType || "simple",
-            price: Number(data.price) || 0,
-            discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
-            stockQuantity: Number(data.stockQuantity) || 0,
-            category: data.category || "General",
-            categorySlug: data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
-            imageUrl: data.imageUrl || "/images/placeholder.webp",
-            galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
-            unit: data.unit || "kg",
-            sku: data.sku || "",
-            isFeatured: Boolean(data.isFeatured),
-            isActive: true,
-            pricingTierId: data.pricingTierId,
-            pricingTierName: data.pricingTierName,
-            pricingTiers: data.pricingTiers,
-            createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
-            updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString(),
-          };
-        })
-        .filter((p) => {
-          if (!categorySlug || categorySlug === "all") return true;
-          const lower = categorySlug.toLowerCase();
-          return (
-            p.category?.toLowerCase() === lower ||
-            p.categorySlug?.toLowerCase() === lower
-          );
-        });
-
-      products.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    } else {
-      // Resilient fallback to local catalog when Firestore has no active documents
-      const local = await getLocalProducts();
-      products = local.filter((p) => {
-        if (p.isActive === false) return false;
-        if (categorySlug && categorySlug !== "all") {
-          return (
-            p.category?.toLowerCase() === categorySlug.toLowerCase() ||
-            p.categorySlug?.toLowerCase() === categorySlug.toLowerCase()
-          );
-        }
-        return true;
+    const products: Product[] = snapshot.docs
+      .filter((d: QueryDocumentSnapshot<DocumentData>) => d.data().isActive !== false)
+      .map(mapServerProduct)
+      .filter((p) => {
+        if (!categorySlug || categorySlug === "all") return true;
+        const lower = categorySlug.toLowerCase();
+        return (
+          p.category?.toLowerCase() === lower ||
+          p.categorySlug?.toLowerCase() === lower
+        );
       });
-    }
 
+    products.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return { success: true, data: products };
   } catch (error: any) {
-    console.error("Storefront getServerProducts error, falling back to local catalogue:", error?.message);
-    const local = await getLocalProducts();
-    const products = local.filter((p) => {
-      if (p.isActive === false) return false;
-      if (categorySlug && categorySlug !== "all") {
-        return (
-          p.category?.toLowerCase() === categorySlug.toLowerCase() ||
-          p.categorySlug?.toLowerCase() === categorySlug.toLowerCase()
-        );
-      }
-      return true;
-    });
-    return { success: true, data: products };
+    console.error("Storefront getServerProducts error:", error?.message);
+    return { success: true, data: [] };
   }
 }
 
@@ -175,83 +173,27 @@ export async function getServerProductBySlug(
       adminDb
         .collection("products")
         .where("slug", "==", slug)
-        .where("isActive", "==", true)
         .limit(1)
-        .get()
+        .get(),
+      8000
     );
 
     if (!snapshot.empty) {
       const docSnap = snapshot.docs[0];
-      const data = docSnap.data();
-      const product: Product = {
-        id: docSnap.id,
-        name: data.name || "",
-        slug: data.slug || docSnap.id,
-        description: data.description || "",
-        price: Number(data.price) || 0,
-        discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
-        stockQuantity: Number(data.stockQuantity) || 0,
-        category: data.category || "General",
-        imageUrl: data.imageUrl || "/images/placeholder.webp",
-        galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
-        unit: data.unit || "kg",
-        sku: data.sku || "",
-        isFeatured: Boolean(data.isFeatured),
-        isActive: true,
-        createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
-        updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString(),
-      };
-      return { success: true, data: product };
-    }
-
-    // Direct ID fallback lookup
-    const directDoc = await withTimeout(adminDb.collection("products").doc(slug).get());
-    if (directDoc.exists) {
-      const data = directDoc.data() || {};
-      if (data.isActive === true) {
-        const product: Product = {
-          id: directDoc.id,
-          name: data.name || "",
-          slug: data.slug || directDoc.id,
-          description: data.description || "",
-          price: Number(data.price) || 0,
-          discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
-          stockQuantity: Number(data.stockQuantity) || 0,
-          category: data.category || "General",
-          imageUrl: data.imageUrl || "/images/placeholder.webp",
-          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
-          unit: data.unit || "kg",
-          sku: data.sku || "",
-          isFeatured: Boolean(data.isFeatured),
-          isActive: true,
-          createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
-          updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString(),
-        };
-        return { success: true, data: product };
+      if (docSnap.data().isActive !== false) {
+        return { success: true, data: mapServerProduct(docSnap) };
       }
     }
 
-    // Local catalog fallback
-    const local = await getLocalProducts();
-    const found = local.find(
-      (p) =>
-        (p.slug === slug || p.id === slug) &&
-        p.isActive !== false
-    );
-    if (found) {
-      return { success: true, data: found };
+    // Direct ID fallback lookup
+    const directDoc = await withTimeout(adminDb.collection("products").doc(slug).get(), 8000);
+    if (directDoc.exists && directDoc.data()?.isActive !== false) {
+      return { success: true, data: mapServerProduct(directDoc as QueryDocumentSnapshot<DocumentData>) };
     }
 
     return { success: true, data: null };
   } catch (error: any) {
-    console.error(`Storefront getServerProductBySlug (${slug}) error, checking local fallback:`, error?.message);
-    const local = await getLocalProducts();
-    const found = local.find(
-      (p) => (p.slug === slug || p.id === slug) && p.isActive !== false
-    );
-    if (found) {
-      return { success: true, data: found };
-    }
+    console.error(`Storefront getServerProductBySlug (${slug}) error:`, error?.message);
     return {
       success: false,
       error: "Unable to load product details right now.",
@@ -269,48 +211,20 @@ export async function getServerFeaturedProducts(
     const snapshot = await withTimeout(
       adminDb
         .collection("products")
-        .where("isActive", "==", true)
         .where("isFeatured", "==", true)
         .limit(limitCount)
-        .get()
+        .get(),
+      8000
     );
 
-    let products: Product[] = [];
-    if (snapshot.docs.length > 0) {
-      products = snapshot.docs.map((d: QueryDocumentSnapshot<DocumentData>) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: data.name || "",
-          slug: data.slug || d.id,
-          description: data.description || "",
-          price: Number(data.price) || 0,
-          discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
-          stockQuantity: Number(data.stockQuantity) || 0,
-          category: data.category || "General",
-          imageUrl: data.imageUrl || "/images/placeholder.webp",
-          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
-          unit: data.unit || "kg",
-          sku: data.sku || "",
-          isFeatured: true,
-          isActive: true,
-          createdAt: typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString(),
-          updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : new Date().toISOString(),
-        };
-      });
-    } else {
-      const local = await getLocalProducts();
-      const featured = local.filter((p) => p.isActive !== false && p.isFeatured);
-      products = (featured.length > 0 ? featured : local.filter((p) => p.isActive !== false)).slice(0, limitCount);
-    }
+    const products: Product[] = snapshot.docs
+      .filter((d: QueryDocumentSnapshot<DocumentData>) => d.data().isActive !== false)
+      .map(mapServerProduct);
 
     return { success: true, data: products };
   } catch (error: any) {
-    console.error("Storefront getServerFeaturedProducts error, checking local fallback:", error?.message);
-    const local = await getLocalProducts();
-    const featured = local.filter((p) => p.isActive !== false && p.isFeatured);
-    const products = (featured.length > 0 ? featured : local.filter((p) => p.isActive !== false)).slice(0, limitCount);
-    return { success: true, data: products };
+    console.error("Storefront getServerFeaturedProducts error:", error?.message);
+    return { success: true, data: [] };
   }
 }
 

@@ -40,71 +40,65 @@ async function writeProductsFile(products: Product[]): Promise<void> {
 
 export async function GET(req: NextRequest) {
   try {
-    // 1. Authoritative: Fetch from Firestore
+    // 1. Authoritative: Fetch from Firestore (never resurrect deleted products from local JSON)
     const snap = await adminDb.collection("products").orderBy("createdAt", "desc").get();
-    if (!snap.empty) {
-      const firestoreProducts: Product[] = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: data.name || "",
-          slug: data.slug || d.id,
-          description: data.description || "",
-          shortDescription: data.shortDescription || "",
-          productType: data.productType || "simple",
-          price: Number(data.price) || 0,
-          discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
-          stockQuantity: Number(data.stockQuantity) || 0,
-          reservedQuantity: Number(data.reservedQuantity) || 0,
-          manageStock: data.manageStock !== false,
-          stockStatus: data.stockStatus || "in_stock",
-          category: data.category || "General",
-          categorySlug: data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
-          imageUrl: data.imageUrl || "/images/placeholder.webp",
-          galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
-          unit: data.unit || "unit",
-          sku: data.sku || "",
-          isFeatured: Boolean(data.isFeatured),
-          isActive: data.isActive !== false,
-          features: Array.isArray(data.features) ? data.features : [],
-          specifications: data.specifications || {},
-          tags: Array.isArray(data.tags) ? data.tags : [],
-          suggestedProductIds: Array.isArray(data.suggestedProductIds) ? data.suggestedProductIds : [],
-          crossSellIds: Array.isArray(data.crossSellIds) ? data.crossSellIds : [],
-          upsellIds: Array.isArray(data.upsellIds) ? data.upsellIds : [],
-          attributes: Array.isArray(data.attributes) ? data.attributes : [],
-          variations: Array.isArray(data.variations) ? data.variations : [],
-          pricingTierId: data.pricingTierId || undefined,
-          pricingTierName: data.pricingTierName || undefined,
-          pricingTiers: Array.isArray(data.pricingTiers) ? data.pricingTiers : undefined,
-          volumeDiscountThreshold:
-            data.volumeDiscountThreshold !== undefined ? Number(data.volumeDiscountThreshold) : undefined,
-          volumeDiscountPercentage:
-            data.volumeDiscountPercentage !== undefined ? Number(data.volumeDiscountPercentage) : undefined,
-          volumeUnit: data.volumeUnit || undefined,
-          pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
-          pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
-          pointsDiscountPercentage:
-            data.pointsDiscountPercentage !== undefined ? Number(data.pointsDiscountPercentage) : undefined,
-          isPointsEligible: data.isPointsEligible !== false,
-          createdAt: data.createdAt || new Date().toISOString(),
-          updatedAt: data.updatedAt || new Date().toISOString(),
-        } as Product;
-      });
+    const firestoreProducts: Product[] = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: data.name || "",
+        slug: data.slug || d.id,
+        description: data.description || "",
+        shortDescription: data.shortDescription || "",
+        productType: data.productType || "simple",
+        price: Number(data.price) || 0,
+        discountPrice: data.discountPrice ? Number(data.discountPrice) : undefined,
+        stockQuantity: Number(data.stockQuantity) || 0,
+        reservedQuantity: Number(data.reservedQuantity) || 0,
+        manageStock: data.manageStock !== false,
+        stockStatus: data.stockStatus || "in_stock",
+        category: data.category || "General",
+        categorySlug: data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
+        imageUrl: data.imageUrl || "/images/placeholder.webp",
+        galleryImages: Array.isArray(data.galleryImages) ? data.galleryImages : [],
+        unit: data.unit || "unit",
+        sku: data.sku || "",
+        isFeatured: Boolean(data.isFeatured),
+        isActive: data.isActive !== false,
+        features: Array.isArray(data.features) ? data.features : [],
+        specifications: data.specifications || {},
+        tags: Array.isArray(data.tags) ? data.tags : [],
+        suggestedProductIds: Array.isArray(data.suggestedProductIds) ? data.suggestedProductIds : [],
+        crossSellIds: Array.isArray(data.crossSellIds) ? data.crossSellIds : [],
+        upsellIds: Array.isArray(data.upsellIds) ? data.upsellIds : [],
+        attributes: Array.isArray(data.attributes) ? data.attributes : [],
+        variations: Array.isArray(data.variations) ? data.variations : [],
+        pricingTierId: data.pricingTierId || undefined,
+        pricingTierName: data.pricingTierName || undefined,
+        pricingTiers: Array.isArray(data.pricingTiers) ? data.pricingTiers : undefined,
+        volumeDiscountThreshold:
+          data.volumeDiscountThreshold !== undefined ? Number(data.volumeDiscountThreshold) : undefined,
+        volumeDiscountPercentage:
+          data.volumeDiscountPercentage !== undefined ? Number(data.volumeDiscountPercentage) : undefined,
+        volumeUnit: data.volumeUnit || undefined,
+        pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
+        pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
+        pointsDiscountPercentage:
+          data.pointsDiscountPercentage !== undefined ? Number(data.pointsDiscountPercentage) : undefined,
+        isPointsEligible: data.isPointsEligible !== false,
+        createdAt: data.createdAt || new Date().toISOString(),
+        updatedAt: data.updatedAt || new Date().toISOString(),
+      } as Product;
+    });
 
-      // Passive backup sync to local file
-      writeProductsFile(firestoreProducts).catch(() => {});
-      return NextResponse.json({ success: true, products: firestoreProducts });
-    }
-
-    // Fallback to local file if Firestore returned 0 docs
-    const products = await readProductsFile();
-    return NextResponse.json({ success: true, products });
+    writeProductsFile(firestoreProducts).catch(() => {});
+    return NextResponse.json({ success: true, products: firestoreProducts });
   } catch (err: any) {
     console.error("GET /api/admin/products error:", err);
-    // Fallback to local file on transport error
-    const products = await readProductsFile();
-    return NextResponse.json({ success: true, products });
+    return NextResponse.json(
+      { success: false, error: err?.message || "Failed to fetch products from Firestore", products: [] },
+      { status: 500 }
+    );
   }
 }
 

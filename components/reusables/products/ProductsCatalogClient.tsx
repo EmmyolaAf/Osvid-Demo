@@ -15,9 +15,7 @@ import {
   ShieldCheck,
   Check,
 } from "lucide-react";
-import { collection, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
-import { getProductsFromDb } from "@/lib/firebase/firestore";
+import { getProductsFromDb, subscribeToProducts } from "@/lib/firebase/firestore";
 import CustomSelect, { CustomSelectOption } from "@/components/ui/custom-select";
 import type { Product, ProductCategory } from "@/types";
 
@@ -76,63 +74,32 @@ export default function ProductsCatalogClient({
   const [isLoading, setIsLoading] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  // Real-time synchronization with Firestore products collection
+  // Real-time synchronization with Firestore products collection (authoritative source)
   useEffect(() => {
-    let unsubscribe: () => void = () => {};
-
-    try {
-      const colRef = collection(db, "products");
-      unsubscribe = onSnapshot(
-        colRef,
-        (snapshot) => {
-          if (!snapshot.empty) {
-            const live: any[] = snapshot.docs
-              .filter((d) => d.data().isActive !== false)
-              .map((d) => {
-                const data = d.data();
-                return {
-                  id: d.id,
-                  _id: d.id,
-                  name: data.name || "",
-                  slug: data.slug || d.id,
-                  description: data.description || "",
-                  price: Number(data.price) || 0,
-                  discountPrice:
-                    data.discountPrice !== undefined && data.discountPrice !== null
-                      ? Number(data.discountPrice)
-                      : undefined,
-                  image: data.imageUrl || "/images/placeholder.webp",
-                  imageUrl: data.imageUrl || "/images/placeholder.webp",
-                  category: data.category || "General",
-                  categorySlug:
-                    data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
-                  createdAt: data.createdAt,
-                  stockQuantity: Number(data.stockQuantity) || 0,
-                  isFeatured: Boolean(data.isFeatured),
-                  pricingTierId: data.pricingTierId,
-                  pricingTierName: data.pricingTierName,
-                  pricingTiers: data.pricingTiers,
-                };
-              });
-
-            if (live.length > 0) {
-              setProducts(live);
-            }
-          }
-        },
-        (err) => {
-          console.warn("Real-time products onSnapshot subscription error:", err);
-          // Fallback to direct client fetch
-          getProductsFromDb().then((fetched) => {
-            if (fetched && fetched.length > 0) {
-              setProducts(fetched);
-            }
-          });
-        }
-      );
-    } catch (e) {
-      console.warn("Could not attach real-time products listener:", e);
-    }
+    const unsubscribe = subscribeToProducts(
+      (realtimeProducts) => {
+        const active = realtimeProducts
+          .filter((p) => p.isActive !== false)
+          .map((p) => ({
+            ...p,
+            _id: p.id,
+            image: p.imageUrl || "/images/placeholder.webp",
+          }));
+        setProducts(active);
+      },
+      () => {
+        getProductsFromDb().then((fetched) => {
+          const active = (fetched || [])
+            .filter((p) => p.isActive !== false)
+            .map((p) => ({
+              ...p,
+              _id: p.id,
+              image: p.imageUrl || "/images/placeholder.webp",
+            }));
+          setProducts(active);
+        });
+      }
+    );
 
     return () => unsubscribe();
   }, []);

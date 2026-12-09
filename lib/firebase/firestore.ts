@@ -1273,13 +1273,35 @@ export async function updateProductStockInDb(
 export async function deleteProductFromDb(productId: string): Promise<MutationResult> {
   try {
     if (!productId) return { success: false, error: "Product ID is required." };
-    const docRef = doc(db, "products", productId);
 
-    await withDbTimeout(
-      deleteDoc(docRef),
-      10000,
-      "Failed to delete product: Firestore operation timed out."
-    );
+    let apiDeleted = false;
+    if (typeof window !== "undefined") {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (token) {
+          const res = await fetch(`/api/admin/products?id=${encodeURIComponent(productId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const contentType = res.headers.get("content-type") || "";
+          if (res.ok && contentType.includes("application/json")) {
+            const data = await res.json().catch(() => ({}));
+            if (data?.success) apiDeleted = true;
+          }
+        }
+      } catch {
+        // Static hosting or offline API fallback to direct Firestore below
+      }
+    }
+
+    if (!apiDeleted) {
+      const docRef = doc(db, "products", productId);
+      await withDbTimeout(
+        deleteDoc(docRef),
+        10000,
+        "Failed to delete product: Firestore operation timed out."
+      );
+    }
 
     // Also delete any duplicate doc whose `id` field matches productId
     try {
@@ -1291,21 +1313,6 @@ export async function deleteProductFromDb(productId: string): Promise<MutationRe
       }
     } catch {
       // Non-fatal cleanup
-    }
-
-    // Best-effort sync with server API backup file when running with Node API routes
-    if (typeof window !== "undefined") {
-      try {
-        const token = await auth.currentUser?.getIdToken();
-        if (token) {
-          await fetch(`/api/admin/products?id=${encodeURIComponent(productId)}`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${token}` },
-          });
-        }
-      } catch {
-        // Ignore on static hosting
-      }
     }
 
     return { success: true };
