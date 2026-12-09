@@ -13,7 +13,7 @@ import { useEffect } from "react";
 
 export function ConfirmationStep() {
   const { checkoutData, clearCheckoutData, pickupLocations } = useCheckout();
-  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
+  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart, globalCartPointsConfig } = useCart();
   const { userProfile } = useAuth();
   const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
   const checkoutItems = activeCheckoutItems;
@@ -28,7 +28,12 @@ export function ConfirmationStep() {
   // Calculate order summary
   const orderSummary = {
     items: checkoutItems.map((item) => {
-      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems, accountPoints);
+      const { unitPrice } = getEffectiveCartItemPrice(
+        item,
+        checkoutItems,
+        accountPoints,
+        globalCartPointsConfig
+      );
       return {
         name: item.name,
         quantity: item.quantity,
@@ -36,7 +41,12 @@ export function ConfirmationStep() {
       };
     }),
     subtotal: checkoutItems.reduce((sum, item) => {
-      const { unitPrice } = getEffectiveCartItemPrice(item, checkoutItems, accountPoints);
+      const { unitPrice } = getEffectiveCartItemPrice(
+        item,
+        checkoutItems,
+        accountPoints,
+        globalCartPointsConfig
+      );
       return sum + unitPrice * item.quantity;
     }, 0),
     shipping: checkoutData.deliveryMethod === "shipping" ? 5 : 0, // Example shipping cost

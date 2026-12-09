@@ -2,7 +2,7 @@
 "use client";
 
 import Image from "next/image";
-import { CartItem, getEffectiveCartItemPrice } from "@/providers/CartProvider";
+import { CartItem, getEffectiveCartItemPrice, useCart } from "@/providers/CartProvider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/contexts/AuthContext";
 import formatCurrency from "@/helpers/formatCurrency";
@@ -14,6 +14,7 @@ interface OrderItemsListProps {
 
 export function OrderItemsList({ items }: OrderItemsListProps) {
   const { userProfile } = useAuth();
+  const { globalCartPointsConfig } = useCart();
   const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
 
   return (
@@ -24,7 +25,7 @@ export function OrderItemsList({ items }: OrderItemsListProps) {
       <CardContent>
         <div className="space-y-4">
           {items.map((item) => {
-            const effective = getEffectiveCartItemPrice(item, items, accountPoints);
+            const effective = getEffectiveCartItemPrice(item, items, accountPoints, globalCartPointsConfig);
             const hasActiveDiscount = effective.unitPrice < effective.baseUnitPrice;
             const currency = item.priceData?.currency || "NGN";
 

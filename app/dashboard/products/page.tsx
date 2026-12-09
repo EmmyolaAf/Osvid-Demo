@@ -1104,7 +1104,14 @@ export default function ProductsManagementPage() {
                           </td>
 
                           <td className="py-3.5 px-5 font-bold text-slate-900 text-xs sm:text-sm">
-                            {formatNaira(p.price)}
+                            {p.productType === "variable" && Array.isArray(p.variations) && p.variations.length > 0 ? (() => {
+                              const prices = p.variations.map((v) => Number(v.price) || 0).filter((n) => n >= 0);
+                              const minP = Math.min(...prices);
+                              const maxP = Math.max(...prices);
+                              return minP !== maxP ? `${formatNaira(minP)} – ${formatNaira(maxP)}` : formatNaira(minP);
+                            })() : (
+                              formatNaira(p.price)
+                            )}
                             {p.discountPrice && (
                               <span className="block text-[10px] text-slate-400 line-through font-normal">
                                 {formatNaira(p.discountPrice)}

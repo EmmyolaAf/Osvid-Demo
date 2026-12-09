@@ -30,7 +30,7 @@ import { FadeInAnimationWrapper } from "../custom-animation-wrapper";
 import formatCurrency from "@/helpers/formatCurrency";
 import { stripHtmlTags } from "@/helpers/text";
 import { useCart } from "@/providers/CartProvider";
-import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
+import { calculateEffectiveVariantPrice, calculateItemEarnedPoints } from "@/lib/pricing/variant-pricing-engine";
 import { toast } from "sonner";
 import type { CartItem } from "@/providers/CartProvider";
 
@@ -56,6 +56,7 @@ interface ProductCardProps {
     volumeDiscountThreshold?: number;
     volumeDiscountPercentage?: number;
     volumeUnit?: string;
+    pointsKickInQty?: number;
     pointsPerUnit?: number;
     pointsThreshold?: number;
     pointsDiscountPercentage?: number;
@@ -100,6 +101,8 @@ export default function ProductCard({
       (product.pointsThreshold !== undefined && Number(product.pointsThreshold) > 0) ||
       anyVariationHasPoints);
 
+  const ptsKickInQty =
+    product.isPointsEligible !== false && product.pointsKickInQty ? Number(product.pointsKickInQty) : 0;
   const ptsPerUnit =
     product.isPointsEligible !== false && product.pointsPerUnit ? Number(product.pointsPerUnit) : 0;
   const wholesaleKickInPoints =
@@ -108,6 +111,17 @@ export default function ProductCard({
     product.isPointsEligible !== false && product.pointsDiscountPercentage
       ? Number(product.pointsDiscountPercentage)
       : 0;
+
+  const variationPriceRange = useMemo(() => {
+    if (!isVariableProduct || !Array.isArray(product.variations) || product.variations.length === 0) {
+      return null;
+    }
+    const prices = product.variations
+      .map((v: any) => Number(v.discountPrice || v.salePrice || v.price || 0))
+      .filter((n: number) => n > 0);
+    if (prices.length === 0) return null;
+    return { min: Math.min(...prices), max: Math.max(...prices) };
+  }, [isVariableProduct, product.variations]);
 
   // Determine effective display price
   let displayPrice = product.price;
@@ -179,6 +193,7 @@ export default function ProductCard({
         volumeDiscountThreshold: product.volumeDiscountThreshold,
         volumeDiscountPercentage: product.volumeDiscountPercentage,
         volumeUnit: product.volumeUnit,
+        pointsKickInQty: product.pointsKickInQty,
         pointsPerUnit: product.pointsPerUnit,
         pointsThreshold: product.pointsThreshold,
         pointsDiscountPercentage: product.pointsDiscountPercentage,
@@ -202,6 +217,12 @@ export default function ProductCard({
   const [modalAttributes, setModalAttributes] = useState<Record<string, string>>({});
   const [modalVariationId, setModalVariationId] = useState<string>("");
   const [modalQuantity, setModalQuantity] = useState(1);
+  const [varQuantities, setVarQuantities] = useState<Record<string, number>>({});
+  const isMultiVariationMode =
+    isVariableProduct &&
+    (!product.attributes || product.attributes.length === 0) &&
+    Array.isArray(product.variations) &&
+    product.variations.length > 0;
 
   // Selected variation inside modal
   const selectedModalVariation = useMemo(() => {
@@ -236,6 +257,15 @@ export default function ProductCard({
     ? Number(selectedModalVariation.salePrice || selectedModalVariation.price || displayPrice || 0)
     : Number(displayDiscountPrice || displayPrice || 0);
 
+  const modalPtsKickInQty =
+    product.isPointsEligible !== false
+      ? Number(
+          selectedModalVariation?.pointsKickInQty !== undefined && selectedModalVariation.pointsKickInQty !== null
+            ? selectedModalVariation.pointsKickInQty
+            : product.pointsKickInQty || 0
+        )
+      : 0;
+
   const modalPtsPerUnit =
     product.isPointsEligible !== false
       ? Number(
@@ -266,13 +296,12 @@ export default function ProductCard({
 
   const modalHasPoints =
     product.isPointsEligible !== false && (modalPtsPerUnit > 0 || modalPointsThreshold > 0);
-  const modalEarnedPoints =
-    modalPtsPerUnit > 0 ? Math.round(modalPtsPerUnit * modalQuantity * 100) / 100 : 0;
+  const modalEarnedPoints = calculateItemEarnedPoints(modalQuantity, modalPtsPerUnit, modalPtsKickInQty);
   const modalMinQtyForPoints =
     modalPtsPerUnit > 0 && modalPointsThreshold > 0
-      ? Math.ceil(modalPointsThreshold / modalPtsPerUnit)
+      ? modalPtsKickInQty + Math.ceil(modalPointsThreshold / modalPtsPerUnit)
       : modalPointsThreshold > 0
-      ? Math.ceil(modalPointsThreshold)
+      ? modalPtsKickInQty + Math.ceil(modalPointsThreshold)
       : 0;
 
   const modalPricingResult = useMemo(() => {
@@ -292,6 +321,7 @@ export default function ProductCard({
             pricingTiers: product.pricingTiers,
           },
       quantity: modalQuantity,
+      pointsKickInQty: modalPtsKickInQty,
       pointsPerUnit: modalPtsPerUnit,
       pointsThreshold: modalPointsThreshold,
       pointsDiscountPercentage: modalPointsDiscountPct,
@@ -308,10 +338,108 @@ export default function ProductCard({
     modalEarnedPoints,
   ]);
 
+  const multiModalTotals = useMemo(() => {
+    if (!isMultiVariationMode || !product.variations) {
+      return { totalQty: 0, totalAmount: 0, totalPoints: 0, totalSavings: 0 };
+    }
+    let totalQty = 0;
+    let totalAmount = 0;
+    let totalPoints = 0;
+    let totalSavings = 0;
+    for (const v of product.variations) {
+      const qty = varQuantities[v.id] || 0;
+      if (qty <= 0) continue;
+      const vBasePrice = Number(v.discountPrice || v.salePrice || v.price || 0);
+      const vKickIn = Number(v.pointsKickInQty || product.pointsKickInQty || 0);
+      const vPtsPerUnit = Number(v.pointsPerUnit || 0);
+      const vThreshold = Number(v.pointsThreshold || 0);
+      const vDiscountPct = Number(v.pointsDiscountPercentage || 0);
+      const vEarned = calculateItemEarnedPoints(qty, vPtsPerUnit, vKickIn);
+      const res = calculateEffectiveVariantPrice({
+        baseProductPrice: vBasePrice,
+        variant: { ...v, priceOverride: vBasePrice },
+        quantity: qty,
+        pointsKickInQty: vKickIn,
+        pointsPerUnit: vPtsPerUnit,
+        pointsThreshold: vThreshold,
+        pointsDiscountPercentage: vDiscountPct,
+        accumulatedQualifyingPoints: vEarned,
+      });
+      totalQty += qty;
+      totalAmount += res.lineTotal;
+      totalPoints += vEarned;
+      totalSavings += res.totalSavings;
+    }
+    return {
+      totalQty,
+      totalAmount,
+      totalPoints: Math.round(totalPoints * 100) / 100,
+      totalSavings,
+    };
+  }, [isMultiVariationMode, product.variations, product.pointsKickInQty, varQuantities]);
+
   const modalEffectiveUnitPrice = modalPricingResult.unitPrice || modalUnitPrice;
-  const modalLineTotal = modalPricingResult.lineTotal || modalUnitPrice * modalQuantity;
+  const modalLineTotal = isMultiVariationMode
+    ? multiModalTotals.totalAmount
+    : modalPricingResult.lineTotal || modalUnitPrice * modalQuantity;
 
   const handleModalAddToCart = async () => {
+    if (isMultiVariationMode) {
+      const selectedVars = (product.variations || []).filter(
+        (v: any) => (varQuantities[v.id] || 0) > 0
+      );
+      if (selectedVars.length === 0) {
+        toast.warning("Set a quantity of at least 1 for one or more options.");
+        return;
+      }
+      setIsAddingToCart(true);
+      try {
+        for (const v of selectedVars) {
+          const qty = varQuantities[v.id] || 1;
+          const vPrice = Number(v.discountPrice || v.salePrice || v.price || displayPrice || 0);
+          const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || "Option";
+          const cartItem: Omit<CartItem, "cartItemId" | "quantity"> = {
+            id: product.id,
+            name: product.name,
+            imageUrl: v.imageUrl || mainImage,
+            variant: vLabel,
+            variationId: v.id,
+            variationAttributes: v.attributes,
+            sku: v.sku,
+            pricingTierId: v.pricingTierId || product.pricingTierId,
+            pricingTierName: v.pricingTierName || product.pricingTierName,
+            pricingTiers: product.pricingTiers,
+            capacity: v.capacity !== undefined ? Number(v.capacity) : undefined,
+            capacityUnit: v.capacityUnit || product.volumeUnit,
+            volumeDiscountThreshold: product.volumeDiscountThreshold,
+            volumeDiscountPercentage: product.volumeDiscountPercentage,
+            volumeUnit: product.volumeUnit,
+            pointsKickInQty: v.pointsKickInQty !== undefined ? Number(v.pointsKickInQty) : product.pointsKickInQty,
+            pointsPerUnit: v.pointsPerUnit !== undefined ? Number(v.pointsPerUnit) : product.pointsPerUnit,
+            pointsThreshold: v.pointsThreshold !== undefined ? Number(v.pointsThreshold) : product.pointsThreshold,
+            pointsDiscountPercentage: v.pointsDiscountPercentage !== undefined ? Number(v.pointsDiscountPercentage) : product.pointsDiscountPercentage,
+            isPointsEligible: product.isPointsEligible,
+            priceData: {
+              price: vPrice,
+              currency,
+              formatted: { price: formatCurrency(currency, vPrice) },
+            },
+          };
+          await addToCart(cartItem, qty);
+        }
+        setJustAdded(true);
+        setVarQuantities({});
+        setIsOptionModalOpen(false);
+        toast.success(`Added ${selectedVars.length} option(s) of ${product.name} to cart!`);
+      } catch (err) {
+        console.error(err);
+        toast.error("Failed to add to cart.");
+      } finally {
+        setIsAddingToCart(false);
+      }
+      return;
+    }
+
     if (!hasSelectedModalOption) {
       toast.warning("Please choose an option first.");
       return;
@@ -338,6 +466,7 @@ export default function ProductCard({
         volumeDiscountThreshold: product.volumeDiscountThreshold,
         volumeDiscountPercentage: product.volumeDiscountPercentage,
         volumeUnit: product.volumeUnit,
+        pointsKickInQty: selectedModalVariation?.pointsKickInQty !== undefined ? Number(selectedModalVariation.pointsKickInQty) : product.pointsKickInQty,
         pointsPerUnit: selectedModalVariation?.pointsPerUnit !== undefined ? Number(selectedModalVariation.pointsPerUnit) : product.pointsPerUnit,
         pointsThreshold: selectedModalVariation?.pointsThreshold !== undefined ? Number(selectedModalVariation.pointsThreshold) : product.pointsThreshold,
         pointsDiscountPercentage: selectedModalVariation?.pointsDiscountPercentage !== undefined ? Number(selectedModalVariation.pointsDiscountPercentage) : product.pointsDiscountPercentage,
@@ -363,7 +492,58 @@ export default function ProductCard({
     }
   };
 
-  const handleModalBuyNow = () => {
+  const handleModalBuyNow = async () => {
+    if (isMultiVariationMode) {
+      const selectedVars = (product.variations || []).filter(
+        (v: any) => (varQuantities[v.id] || 0) > 0
+      );
+      if (selectedVars.length === 0) {
+        toast.warning("Set a quantity of at least 1 for one or more options.");
+        return;
+      }
+      if (selectedVars.length === 1) {
+        const v = selectedVars[0];
+        const qty = varQuantities[v.id] || 1;
+        const vPrice = Number(v.discountPrice || v.salePrice || v.price || displayPrice || 0);
+        const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || "Option";
+        setIsOptionModalOpen(false);
+        initiateBuyNow(
+          {
+            id: product.id,
+            name: product.name,
+            imageUrl: v.imageUrl || mainImage,
+            variant: vLabel,
+            variationId: v.id,
+            variationAttributes: v.attributes,
+            sku: v.sku,
+            pricingTierId: v.pricingTierId || product.pricingTierId,
+            pricingTierName: v.pricingTierName || product.pricingTierName,
+            pricingTiers: product.pricingTiers,
+            capacity: v.capacity !== undefined ? Number(v.capacity) : undefined,
+            capacityUnit: v.capacityUnit || product.volumeUnit,
+            volumeDiscountThreshold: product.volumeDiscountThreshold,
+            volumeDiscountPercentage: product.volumeDiscountPercentage,
+            volumeUnit: product.volumeUnit,
+            pointsKickInQty: v.pointsKickInQty !== undefined ? Number(v.pointsKickInQty) : product.pointsKickInQty,
+            pointsPerUnit: v.pointsPerUnit !== undefined ? Number(v.pointsPerUnit) : product.pointsPerUnit,
+            pointsThreshold: v.pointsThreshold !== undefined ? Number(v.pointsThreshold) : product.pointsThreshold,
+            pointsDiscountPercentage: v.pointsDiscountPercentage !== undefined ? Number(v.pointsDiscountPercentage) : product.pointsDiscountPercentage,
+            isPointsEligible: product.isPointsEligible,
+            priceData: {
+              price: vPrice,
+              currency,
+              formatted: { price: formatCurrency(currency, vPrice) },
+            },
+          },
+          qty
+        );
+        return;
+      }
+      await handleModalAddToCart();
+      router.push("/checkout");
+      return;
+    }
+
     if (!hasSelectedModalOption) {
       toast.warning("Please select an option before buying now.");
       return;
@@ -388,6 +568,7 @@ export default function ProductCard({
       volumeDiscountThreshold: product.volumeDiscountThreshold,
       volumeDiscountPercentage: product.volumeDiscountPercentage,
       volumeUnit: product.volumeUnit,
+      pointsKickInQty: selectedModalVariation?.pointsKickInQty !== undefined ? Number(selectedModalVariation.pointsKickInQty) : product.pointsKickInQty,
       pointsPerUnit: selectedModalVariation?.pointsPerUnit !== undefined ? Number(selectedModalVariation.pointsPerUnit) : product.pointsPerUnit,
       pointsThreshold: selectedModalVariation?.pointsThreshold !== undefined ? Number(selectedModalVariation.pointsThreshold) : product.pointsThreshold,
       pointsDiscountPercentage: selectedModalVariation?.pointsDiscountPercentage !== undefined ? Number(selectedModalVariation.pointsDiscountPercentage) : product.pointsDiscountPercentage,
@@ -440,6 +621,7 @@ export default function ProductCard({
       volumeDiscountThreshold: product.volumeDiscountThreshold,
       volumeDiscountPercentage: product.volumeDiscountPercentage,
       volumeUnit: product.volumeUnit,
+      pointsKickInQty: product.pointsKickInQty,
       pointsPerUnit: product.pointsPerUnit,
       pointsThreshold: product.pointsThreshold,
       pointsDiscountPercentage: product.pointsDiscountPercentage,
@@ -572,7 +754,13 @@ export default function ProductCard({
         <div className="pt-2 border-t border-slate-100 space-y-2.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
             <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
-              {displayPrice !== undefined && (
+              {variationPriceRange ? (
+                <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
+                  {variationPriceRange.min !== variationPriceRange.max
+                    ? `${formatCurrency(currency, variationPriceRange.min)} – ${formatCurrency(currency, variationPriceRange.max)}`
+                    : formatCurrency(currency, variationPriceRange.min)}
+                </span>
+              ) : displayPrice !== undefined && (
                 <>
                   <span className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight break-words">
                     {isVariableProduct && !hasDiscount ? "From " : ""}
@@ -600,15 +788,19 @@ export default function ProductCard({
             <div className="text-[11px] font-medium text-amber-900 bg-amber-50/70 border border-amber-200/60 px-2.5 py-1 rounded-lg">
               {ptsPerUnit > 0 || wholesaleKickInPoints > 0 ? (
                 <>
-                  {ptsPerUnit > 0 && `Earns ${ptsPerUnit} pts/unit.`}
+                  {ptsKickInQty > 0
+                    ? `Order ${ptsKickInQty}+ units to start earning ${ptsPerUnit} pts/unit.`
+                    : ptsPerUnit > 0
+                    ? `Earns ${ptsPerUnit} pts/unit.`
+                    : ""}
                   {wholesaleKickInPoints > 0 && wholesaleDiscountPct > 0
-                    ? ` Points count at ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} units (${wholesaleKickInPoints} pts = ${wholesaleDiscountPct}% off).`
+                    ? ` Reach ${wholesaleKickInPoints} pts for ${wholesaleDiscountPct}% off.`
                     : wholesaleKickInPoints > 0
-                    ? ` Points start counting at ${Math.ceil(wholesaleKickInPoints / (ptsPerUnit || 1))} units (${wholesaleKickInPoints} pts).`
+                    ? ` Discount threshold: ${wholesaleKickInPoints} pts.`
                     : ""}
                 </>
               ) : (
-                "Wholesale points start counting by selected variation (select option to view quantity)."
+                "Wholesale points available per option (click Select Option to view)."
               )}
             </div>
           )}
@@ -770,43 +962,145 @@ export default function ProductCard({
                 </div>
               )}
 
-              {/* Direct Variations selection if no attributes */}
-              {(!product.attributes || product.attributes.length === 0) && product.variations && product.variations.length > 0 && (
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-700 block">Available Options:</span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {/* Multi-Variation Folder Selection when no attributes */}
+              {isMultiVariationMode && product.variations && (
+                <div className="space-y-2.5 max-h-[42vh] overflow-y-auto pr-1">
+                  <span className="text-xs font-bold text-slate-700 block">
+                    Select one or multiple options &amp; quantities:
+                  </span>
+                  <div className="space-y-2.5">
                     {product.variations.map((v: any) => {
-                      const isSelected = (selectedModalVariation && selectedModalVariation.id === v.id) || modalVariationId === v.id;
-                      const label = v.name || Object.values(v.attributes || {}).join(" / ") || `Variation ${v.id.slice(0, 6)}`;
+                      const vQty = varQuantities[v.id] || 0;
+                      const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${v.id.slice(0, 6)}`;
+                      const vBasePrice = Number(v.discountPrice || v.salePrice || v.price || 0);
+                      const vKickIn = Number(v.pointsKickInQty || product.pointsKickInQty || 0);
+                      const vPtsPerUnit = Number(v.pointsPerUnit || 0);
+                      const vThreshold = Number(v.pointsThreshold || 0);
+                      const vDiscountPct = Number(v.pointsDiscountPercentage || 0);
+                      const vHasPts = product.isPointsEligible !== false && (vPtsPerUnit > 0 || vThreshold > 0);
+                      const vEarned = calculateItemEarnedPoints(vQty, vPtsPerUnit, vKickIn);
+                      const vResult = calculateEffectiveVariantPrice({
+                        baseProductPrice: vBasePrice,
+                        variant: { ...v, priceOverride: vBasePrice },
+                        quantity: Math.max(1, vQty),
+                        pointsKickInQty: vKickIn,
+                        pointsPerUnit: vPtsPerUnit,
+                        pointsThreshold: vThreshold,
+                        pointsDiscountPercentage: vDiscountPct,
+                        accumulatedQualifyingPoints: vEarned,
+                      });
+
                       return (
-                        <button
+                        <div
                           key={v.id}
-                          type="button"
-                          onClick={() => {
-                            setModalVariationId(v.id);
-                            if (v.attributes) setModalAttributes(v.attributes);
-                          }}
-                          className={`p-3 rounded-xl text-xs text-left font-bold transition-all border flex items-center justify-between cursor-pointer ${
-                            isSelected
-                              ? "bg-orange-600 text-white border-orange-600 shadow-md shadow-orange-600/20"
-                              : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                          className={`p-3.5 rounded-2xl border transition-all space-y-2 ${
+                            vQty > 0
+                              ? "border-orange-500 bg-orange-50/40 shadow-xs"
+                              : "border-slate-200 bg-white"
                           }`}
                         >
-                          <div>
-                            <span className="block font-extrabold">{label}</span>
-                            <span className={`text-[11px] ${isSelected ? "text-orange-100" : "text-slate-500"}`}>
-                              {formatCurrency(currency, v.salePrice || v.price)}
-                            </span>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold text-xs text-slate-900">{vLabel}</span>
+                                <span className="font-black text-xs text-orange-600">
+                                  {formatCurrency(currency, vQty > 0 ? vResult.unitPrice : vBasePrice)}
+                                </span>
+                                {vQty > 0 && vResult.unitPrice < vBasePrice && (
+                                  <span className="text-[10px] line-through text-slate-400">
+                                    {formatCurrency(currency, vBasePrice)}
+                                  </span>
+                                )}
+                              </div>
+                              {(v.shortDescription || v.description) && (
+                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                                  {v.shortDescription || v.description}
+                                </p>
+                              )}
+                              {Array.isArray(v.features) && v.features.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {v.features.slice(0, 4).map((feat: string, fi: number) => (
+                                    <span
+                                      key={fi}
+                                      className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600"
+                                    >
+                                      {feat}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center border border-slate-300 rounded-xl bg-white p-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setVarQuantities((prev) => ({
+                                    ...prev,
+                                    [v.id]: Math.max(0, (prev[v.id] || 0) - 1),
+                                  }))
+                                }
+                                className="h-7 w-7 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min={0}
+                                value={vQty}
+                                onChange={(e) => {
+                                  const parsed = parseInt(e.target.value, 10);
+                                  setVarQuantities((prev) => ({
+                                    ...prev,
+                                    [v.id]: !isNaN(parsed) && parsed >= 0 ? parsed : 0,
+                                  }));
+                                }}
+                                aria-label={`${vLabel} quantity`}
+                                className="w-10 text-center font-black text-xs text-slate-900 bg-transparent outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setVarQuantities((prev) => ({
+                                    ...prev,
+                                    [v.id]: (prev[v.id] || 0) + 1,
+                                  }))
+                                }
+                                className="h-7 w-7 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                          {isSelected && <Check size={16} className="shrink-0" />}
-                        </button>
+
+                          {vHasPts && (
+                            <div className="text-[11px] bg-amber-50/80 border border-amber-200/70 rounded-xl px-2.5 py-1.5 text-amber-950 flex flex-wrap items-center justify-between gap-1.5">
+                              <span>
+                                {vKickIn > 0
+                                  ? `Order ${vKickIn}+ units to earn ${vPtsPerUnit} pts/unit`
+                                  : `Earns ${vPtsPerUnit} pts/unit`}
+                                {vThreshold > 0 && vDiscountPct > 0
+                                  ? ` • ${vThreshold} pts = ${vDiscountPct}% off`
+                                  : ""}
+                              </span>
+                              {vQty > 0 && (
+                                <span className="font-bold text-indigo-800">
+                                  {vEarned} pts
+                                  {vThreshold > 0 ? ` / ${vThreshold} pts` : ""}
+                                  {vResult.isPointsDiscountApplied ? " (Discount Active!)" : ""}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
                 </div>
               )}
 
-              {/* Quantity selector */}
+              {/* Quantity selector (Attribute-based or simple modal) */}
+              {!isMultiVariationMode && (
               <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                 <span className="text-xs font-bold text-slate-700">Quantity:</span>
                 <div className="flex items-center border border-slate-300 rounded-xl bg-white p-1">
@@ -838,9 +1132,10 @@ export default function ProductCard({
                   </button>
                 </div>
               </div>
+              )}
 
-              {/* Per-variation Points Threshold & Immediate Live Calculation */}
-              {hasAssignedPoints && (
+              {/* Per-variation Points Threshold & Immediate Live Calculation (single/attribute mode) */}
+              {!isMultiVariationMode && hasAssignedPoints && (
                 <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-950 space-y-1.5">
                   {!hasSelectedModalOption ? (
                     <p className="font-medium text-amber-900">
@@ -894,12 +1189,21 @@ export default function ProductCard({
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500 font-medium">
-                    Subtotal ({formatCurrency(currency, modalEffectiveUnitPrice)} / unit)
+                    {isMultiVariationMode
+                      ? `Selected (${multiModalTotals.totalQty} units${
+                          multiModalTotals.totalPoints > 0 ? ` • ${multiModalTotals.totalPoints} pts` : ""
+                        })`
+                      : `Subtotal (${formatCurrency(currency, modalEffectiveUnitPrice)} / unit)`}
                   </span>
                   <div className="flex items-baseline gap-2">
-                    {modalPricingResult.totalSavings > 0 && (
+                    {(!isMultiVariationMode ? modalPricingResult.totalSavings : multiModalTotals.totalSavings) > 0 && (
                       <span className="text-xs text-slate-400 line-through font-medium">
-                        {formatCurrency(currency, modalPricingResult.standardLineTotal)}
+                        {formatCurrency(
+                          currency,
+                          isMultiVariationMode
+                            ? multiModalTotals.totalAmount + multiModalTotals.totalSavings
+                            : modalPricingResult.standardLineTotal
+                        )}
                       </span>
                     )}
                     <span className="text-base font-black text-slate-900">

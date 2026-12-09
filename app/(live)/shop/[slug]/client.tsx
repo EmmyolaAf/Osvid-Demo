@@ -36,7 +36,7 @@ import { useCart, type CartItem } from "@/providers/CartProvider";
 import { toast } from "sonner";
 import companyData from "@/data/company";
 import BackInStockNotificationButton from "@/components/reusables/BackInStockNotificationButton";
-import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
+import { calculateEffectiveVariantPrice, calculateItemEarnedPoints } from "@/lib/pricing/variant-pricing-engine";
 
 interface ProductDetailsClientProps {
   product: Product;
@@ -156,17 +156,26 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
           : 0)
       : 0;
 
+  const ptsKickInQty =
+    product.isPointsEligible !== false
+      ? (selectedVariation?.pointsKickInQty !== undefined && Number(selectedVariation.pointsKickInQty) > 0
+          ? Number(selectedVariation.pointsKickInQty)
+          : product.pointsKickInQty !== undefined && Number(product.pointsKickInQty) > 0
+          ? Number(product.pointsKickInQty)
+          : 0)
+      : 0;
+
   const ptsPerUnit =
     product.isPointsEligible !== false
       ? (Number(selectedVariation?.pointsPerUnit) || Number(product.pointsPerUnit) || 0)
       : 0;
 
-  const currentEarnedPoints = ptsPerUnit > 0 ? Math.round(ptsPerUnit * quantity * 100) / 100 : 0;
+  const currentEarnedPoints = calculateItemEarnedPoints(quantity, ptsPerUnit, ptsKickInQty);
   const minUnitsForPoints =
     ptsPerUnit > 0 && wholesaleKickInThreshold > 0
-      ? Math.ceil(wholesaleKickInThreshold / ptsPerUnit)
+      ? ptsKickInQty + Math.ceil(wholesaleKickInThreshold / ptsPerUnit)
       : wholesaleKickInThreshold > 0
-      ? Math.ceil(wholesaleKickInThreshold)
+      ? ptsKickInQty + Math.ceil(wholesaleKickInThreshold)
       : 0;
   const isPointsThresholdMet = wholesaleKickInThreshold > 0 && currentEarnedPoints >= wholesaleKickInThreshold;
 
@@ -204,6 +213,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
       cumulativeProductVolume: currentVolume,
       volumeDiscountThreshold,
       volumeDiscountPercentage,
+      pointsKickInQty: ptsKickInQty,
       pointsPerUnit: ptsPerUnit,
       pointsThreshold: wholesaleKickInThreshold,
       pointsDiscountPercentage: wholesaleDiscountPct,
@@ -218,6 +228,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
     currentVolume,
     volumeDiscountThreshold,
     volumeDiscountPercentage,
+    ptsKickInQty,
     ptsPerUnit,
     wholesaleKickInThreshold,
     wholesaleDiscountPct,
@@ -320,6 +331,12 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
           volumeDiscountThreshold: product.volumeDiscountThreshold,
           volumeDiscountPercentage: product.volumeDiscountPercentage,
           volumeUnit: product.volumeUnit || product.unit,
+          pointsKickInQty:
+            selectedVariation?.pointsKickInQty !== undefined && selectedVariation.pointsKickInQty !== null
+              ? Number(selectedVariation.pointsKickInQty)
+              : product.pointsKickInQty !== undefined && product.pointsKickInQty !== null
+              ? Number(product.pointsKickInQty)
+              : undefined,
           pointsPerUnit:
             selectedVariation?.pointsPerUnit !== undefined && selectedVariation.pointsPerUnit !== null
               ? Number(selectedVariation.pointsPerUnit)
@@ -407,6 +424,12 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
       volumeDiscountThreshold: product.volumeDiscountThreshold,
       volumeDiscountPercentage: product.volumeDiscountPercentage,
       volumeUnit: product.volumeUnit || product.unit,
+      pointsKickInQty:
+        selectedVariation?.pointsKickInQty !== undefined && selectedVariation.pointsKickInQty !== null
+          ? Number(selectedVariation.pointsKickInQty)
+          : product.pointsKickInQty !== undefined && product.pointsKickInQty !== null
+          ? Number(product.pointsKickInQty)
+          : undefined,
       pointsPerUnit:
         selectedVariation?.pointsPerUnit !== undefined && selectedVariation.pointsPerUnit !== null
           ? Number(selectedVariation.pointsPerUnit)

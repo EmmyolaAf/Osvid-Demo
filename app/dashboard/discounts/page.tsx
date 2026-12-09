@@ -8,6 +8,8 @@ import {
   subscribeToDiscounts,
   saveDiscountInDb,
   deleteDiscountFromDb,
+  subscribeToGlobalCartPointsSettings,
+  saveGlobalCartPointsSettings,
 } from "@/lib/firebase/firestore";
 import { DiscountCode } from "@/types/auth";
 import {
@@ -49,6 +51,12 @@ export default function DiscountsPage() {
   const [discounts, setDiscounts] = useState<DiscountCode[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Global Cart Points Discount Settings
+  const [cartPtsEnabled, setCartPtsEnabled] = useState(false);
+  const [cartPtsThreshold, setCartPtsThreshold] = useState("20");
+  const [cartPtsDiscountPct, setCartPtsDiscountPct] = useState("10");
+  const [savingCartPts, setSavingCartPts] = useState(false);
+
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -85,8 +93,37 @@ export default function DiscountsPage() {
       setDiscounts(realtimeDiscounts);
       setLoading(false);
     });
-    return () => unsubscribe();
+    const unsubscribeCartPts = subscribeToGlobalCartPointsSettings((cfg) => {
+      setCartPtsEnabled(cfg.enabled);
+      setCartPtsThreshold(cfg.pointsThreshold ? String(cfg.pointsThreshold) : "");
+      setCartPtsDiscountPct(cfg.discountPercentage ? String(cfg.discountPercentage) : "");
+    });
+    return () => {
+      unsubscribe();
+      unsubscribeCartPts();
+    };
   }, []);
+
+  const handleSaveCartPointsSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingCartPts(true);
+      const res = await saveGlobalCartPointsSettings({
+        enabled: cartPtsEnabled,
+        pointsThreshold: parseFloat(cartPtsThreshold) || 0,
+        discountPercentage: parseFloat(cartPtsDiscountPct) || 0,
+      });
+      if (!res.success) {
+        toast.error(res.error || "Failed to save cart points discount settings.");
+        return;
+      }
+      toast.success("Global Cart Points Discount settings saved to Firestore!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save cart points discount settings.");
+    } finally {
+      setSavingCartPts(false);
+    }
+  };
 
   // Filter coupons vs automatic discounts
   const couponCodes = discounts.filter((d) => !(d as any).isAutomaticDiscount);
@@ -266,6 +303,81 @@ export default function DiscountsPage() {
             )}
           </div>
         </div>
+
+        {/* Global Cart Points Discount Setting */}
+        <form
+          onSubmit={handleSaveCartPointsSettings}
+          className="bg-gradient-to-br from-indigo-50 via-white to-blue-50 border border-indigo-200 rounded-2xl p-5 shadow-xs space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-black text-indigo-950 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-indigo-600" />
+                Overall Cart Points Discount (Overrides Product Discounts)
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
+                When enabled and a buyer&apos;s stacked cart/bank points reach this threshold, this overall cart discount overrides individual product or variation discounts.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-indigo-200 text-xs font-bold text-indigo-900 shrink-0">
+              <input
+                type="checkbox"
+                checked={cartPtsEnabled}
+                onChange={(e) => setCartPtsEnabled(e.target.checked)}
+                className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>{cartPtsEnabled ? "Enabled" : "Disabled"}</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <Label className="text-xs font-bold text-slate-700 mb-1 block">
+                Overall Cart Points Threshold (pts)
+              </Label>
+              <Input
+                type="number"
+                step="0.5"
+                min="0"
+                value={cartPtsThreshold}
+                onChange={(e) => setCartPtsThreshold(e.target.value)}
+                placeholder="e.g. 20"
+                className="h-9 rounded-xl bg-white text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <Label className="text-xs font-bold text-slate-700 mb-1 block">
+                Overall Cart Discount (%)
+              </Label>
+              <Input
+                type="number"
+                step="0.5"
+                min="0"
+                max="100"
+                value={cartPtsDiscountPct}
+                onChange={(e) => setCartPtsDiscountPct(e.target.value)}
+                placeholder="e.g. 15"
+                className="h-9 rounded-xl bg-white text-xs font-mono font-bold text-emerald-700"
+              />
+            </div>
+            <div>
+              <Button
+                type="submit"
+                disabled={savingCartPts}
+                className="w-full sm:w-auto h-9 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl"
+              >
+                {savingCartPts ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Cart Discount Rule"
+                )}
+              </Button>
+            </div>
+          </div>
+        </form>
 
         {/* Tab Switcher */}
         <div className="flex border-b border-slate-200 gap-6 text-sm font-semibold">

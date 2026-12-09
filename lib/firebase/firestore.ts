@@ -344,18 +344,32 @@ export async function createOrderInDb(orderData: Omit<Order, "id" | "createdAt" 
     };
     await setDoc(orderRef, cleanFirestoreData(newOrder));
 
-    // Update customer qualifying points and metrics if customer is logged in
-    if (orderData.userId && totalPointsEarned > 0) {
+    // Update customer qualifying points (Points Bank) and metrics if customer is logged in
+    if (orderData.userId) {
       try {
         const userRef = doc(db, "users", orderData.userId);
+        const redeemedThreshold = (orderData.items || []).reduce((maxT, it: any) => {
+          if (it.pointsDiscountApplied && Number(it.qualifyingPointsThreshold) > 0) {
+            return Math.max(maxT, Number(it.qualifyingPointsThreshold));
+          }
+          return maxT;
+        }, 0);
+
+        const userSnap = await getDoc(userRef).catch(() => null);
+        const currentBank = Number(userSnap?.data()?.accumulatedQualifyingPoints) || 0;
+        const nextBank =
+          redeemedThreshold > 0
+            ? Math.max(0, Math.round((currentBank + totalPointsEarned - redeemedThreshold) * 100) / 100)
+            : Math.round((currentBank + totalPointsEarned) * 100) / 100;
+
         await updateDoc(userRef, {
-          accumulatedQualifyingPoints: increment(Number(Number(totalPointsEarned).toFixed(2))),
+          accumulatedQualifyingPoints: nextBank,
           totalOrders: increment(1),
           totalSpent: increment(orderData.totalAmount || 0),
           lastOrderDate: new Date().toISOString(),
         });
       } catch (userErr) {
-        console.warn("Could not increment customer points on order creation:", userErr);
+        console.warn("Could not update customer Points Bank on order creation:", userErr);
       }
     }
 
@@ -868,6 +882,7 @@ export async function getProductsFromDb(): Promise<Product[]> {
         volumeDiscountPercentage:
           data.volumeDiscountPercentage !== undefined ? Number(data.volumeDiscountPercentage) : undefined,
         volumeUnit: data.volumeUnit || undefined,
+        pointsKickInQty: data.pointsKickInQty !== undefined ? Number(data.pointsKickInQty) : undefined,
         pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
         pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
         pointsDiscountPercentage:
@@ -1016,6 +1031,12 @@ export async function saveProductToDb(
             ? Number(productData.volumeDiscountPercentage)
             : undefined,
         volumeUnit: productData.volumeUnit?.trim() || undefined,
+        pointsKickInQty:
+          productData.pointsKickInQty !== undefined &&
+          productData.pointsKickInQty !== null &&
+          !isNaN(Number(productData.pointsKickInQty))
+            ? Number(productData.pointsKickInQty)
+            : undefined,
         pointsPerUnit:
           productData.pointsPerUnit !== undefined &&
           productData.pointsPerUnit !== null &&
@@ -1064,6 +1085,7 @@ export async function saveProductToDb(
         "volumeDiscountThreshold",
         "volumeDiscountPercentage",
         "volumeUnit",
+        "pointsKickInQty",
         "pointsPerUnit",
         "pointsThreshold",
         "pointsDiscountPercentage",
@@ -1149,6 +1171,12 @@ export async function saveProductToDb(
           ? Number(productData.volumeDiscountPercentage)
           : undefined,
       volumeUnit: productData.volumeUnit?.trim() || undefined,
+      pointsKickInQty:
+        productData.pointsKickInQty !== undefined &&
+        productData.pointsKickInQty !== null &&
+        !isNaN(Number(productData.pointsKickInQty))
+          ? Number(productData.pointsKickInQty)
+          : undefined,
       pointsPerUnit:
         productData.pointsPerUnit !== undefined &&
         productData.pointsPerUnit !== null &&
@@ -2314,6 +2342,7 @@ export function subscribeToProducts(
           pricingTierName: data.pricingTierName,
           pricingTiers: data.pricingTiers,
           variations: Array.isArray(data.variations) ? data.variations : [],
+          pointsKickInQty: data.pointsKickInQty !== undefined ? Number(data.pointsKickInQty) : undefined,
           pointsPerUnit: data.pointsPerUnit !== undefined ? Number(data.pointsPerUnit) : undefined,
           pointsThreshold: data.pointsThreshold !== undefined ? Number(data.pointsThreshold) : undefined,
           pointsDiscountPercentage: data.pointsDiscountPercentage !== undefined ? Number(data.pointsDiscountPercentage) : undefined,
@@ -2988,5 +3017,80 @@ export async function deletePickupLocationFromDb(id: string): Promise<MutationRe
   } catch (err: any) {
     console.error("Delete pickup location error:", err);
     return { success: false, error: err?.message || "Failed to delete pickup location." };
+  }
+}
+
+// ==========================================
+// GLOBAL CART POINTS DISCOUNT SETTINGS
+// ==========================================
+
+export interface GlobalCartPointsSettings {
+  enabled: boolean;
+  pointsThreshold: number;
+  discountPercentage: number;
+  updatedAt?: string;
+}
+
+export async function getGlobalCartPointsSettings(): Promise<GlobalCartPointsSettings> {
+  try {
+    const snap = await getDoc(doc(db, "discount_settings", "global_cart_points"));
+    if (snap.exists()) {
+      const data = snap.data();
+      return {
+        enabled: Boolean(data.enabled),
+        pointsThreshold: Number(data.pointsThreshold) || 0,
+        discountPercentage: Number(data.discountPercentage) || 0,
+        updatedAt: data.updatedAt,
+      };
+    }
+  } catch (err) {
+    console.warn("Failed to load global cart points settings:", err);
+  }
+  return { enabled: false, pointsThreshold: 0, discountPercentage: 0 };
+}
+
+export function subscribeToGlobalCartPointsSettings(
+  callback: (settings: GlobalCartPointsSettings) => void
+): () => void {
+  const ref = doc(db, "discount_settings", "global_cart_points");
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        callback({
+          enabled: Boolean(data.enabled),
+          pointsThreshold: Number(data.pointsThreshold) || 0,
+          discountPercentage: Number(data.discountPercentage) || 0,
+          updatedAt: data.updatedAt,
+        });
+      } else {
+        callback({ enabled: false, pointsThreshold: 0, discountPercentage: 0 });
+      }
+    },
+    () => {
+      callback({ enabled: false, pointsThreshold: 0, discountPercentage: 0 });
+    }
+  );
+}
+
+export async function saveGlobalCartPointsSettings(
+  settings: GlobalCartPointsSettings
+): Promise<MutationResult<GlobalCartPointsSettings>> {
+  try {
+    const payload: GlobalCartPointsSettings = {
+      enabled: Boolean(settings.enabled),
+      pointsThreshold: Math.max(0, Number(settings.pointsThreshold) || 0),
+      discountPercentage: Math.min(100, Math.max(0, Number(settings.discountPercentage) || 0)),
+      updatedAt: new Date().toISOString(),
+    };
+    await withDbTimeout(
+      setDoc(doc(db, "discount_settings", "global_cart_points"), payload, { merge: true }),
+      10000,
+      "Failed to save global cart points settings."
+    );
+    return { success: true, data: payload };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to save cart points settings." };
   }
 }

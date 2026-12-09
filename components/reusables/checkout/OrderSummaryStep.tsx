@@ -28,7 +28,7 @@ type PaymentStatus = "idle" | "processing" | "success" | "failed";
 type QuoteState = "loading" | "ready" | "error";
 
 export function OrderSummaryStep() {
-  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart } = useCart();
+  const { cart, buyNowItem, activeCheckoutItems, clearBuyNow, clearCart, globalCartPointsConfig } = useCart();
   const checkoutItems = activeCheckoutItems;
   const { checkoutData, updateCheckoutData, goToPrevStep, goToNextStep } = useCheckout();
   const { user, userProfile } = useAuth();
@@ -51,7 +51,12 @@ export function OrderSummaryStep() {
     let fallbackSubtotal = 0;
     let wholesaleSavings = 0;
     for (const it of checkoutItems) {
-      const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+      const effective = getEffectiveCartItemPrice(
+        it,
+        checkoutItems,
+        accountPoints,
+        globalCartPointsConfig
+      );
       fallbackSubtotal += effective.unitPrice * it.quantity;
       if (effective.baseUnitPrice > effective.unitPrice) {
         wholesaleSavings += (effective.baseUnitPrice - effective.unitPrice) * it.quantity;
@@ -60,7 +65,10 @@ export function OrderSummaryStep() {
     const fallbackPoints =
       Math.round(
         checkoutItems.reduce(
-          (sum, it) => sum + (Number(it.pointsPerUnit) || 0) * it.quantity,
+          (sum, it) =>
+            sum +
+            getEffectiveCartItemPrice(it, checkoutItems, accountPoints, globalCartPointsConfig)
+              .pointsEarned,
           0
         ) * 100
       ) / 100;
@@ -505,7 +513,12 @@ export function OrderSummaryStep() {
               }
             : undefined,
           items: checkoutItems.map((it) => {
-            const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+            const effective = getEffectiveCartItemPrice(
+              it,
+              checkoutItems,
+              accountPoints,
+              globalCartPointsConfig
+            );
             return {
               id: it.cartItemId || it.id,
               productId: it.id,
@@ -516,10 +529,11 @@ export function OrderSummaryStep() {
               unit: (it as any).packaging || (it as any).unit || "Unit",
               variationId: it.variationId,
               pointsPerUnit: it.pointsPerUnit ?? 0,
-              pointsEarned: it.pointsEarned ?? Number(((it.pointsPerUnit || 0) * it.quantity).toFixed(2)),
+              pointsEarned: effective.pointsEarned,
               pointsDiscountApplied: effective.isPointsDiscountApplied,
               pointsDiscountPercentage:
                 effective.appliedPointsDiscountPercentage ?? it.pointsDiscountPercentage ?? 0,
+              qualifyingPointsThreshold: effective.qualifyingPointsThreshold ?? it.pointsThreshold ?? 0,
             };
           }),
           totalPointsEarned: quoteTotals.totalCartPoints ?? checkoutItems.reduce((sum, it) => sum + (it.pointsEarned || (Number(it.pointsPerUnit || 0) * it.quantity)), 0),
@@ -553,7 +567,12 @@ export function OrderSummaryStep() {
               ? `${checkoutData.shippingAddress?.streetAddress || ""}, ${checkoutData.shippingAddress?.city || ""}`
               : "Store Pickup",
           items: checkoutItems.map((it) => {
-            const effective = getEffectiveCartItemPrice(it, checkoutItems, accountPoints);
+            const effective = getEffectiveCartItemPrice(
+              it,
+              checkoutItems,
+              accountPoints,
+              globalCartPointsConfig
+            );
             return {
               productName: it.name,
               quantity: it.quantity,

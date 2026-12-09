@@ -24,6 +24,7 @@ export interface CalculateEffectiveVariantPriceParams {
     isFlashSaleActive?: boolean;
     pricingTiers?: PricingTierItem[];
     capacity?: number;
+    pointsKickInQty?: number;
     pointsPerUnit?: number;
     pointsThreshold?: number;
     pointsDiscountPercentage?: number;
@@ -33,10 +34,16 @@ export interface CalculateEffectiveVariantPriceParams {
   cumulativeProductVolume?: number;
   volumeDiscountThreshold?: number;
   volumeDiscountPercentage?: number;
+  pointsKickInQty?: number;
   pointsPerUnit?: number;
   pointsThreshold?: number;
   pointsDiscountPercentage?: number;
   accumulatedQualifyingPoints?: number;
+  globalCartPointsConfig?: {
+    enabled: boolean;
+    pointsThreshold: number;
+    discountPercentage: number;
+  };
   now?: Date;
 }
 
@@ -54,8 +61,10 @@ export interface EffectiveVariantPriceResult {
   };
   isVolumeWholesaleApplied: boolean;
   isPointsDiscountApplied: boolean;
+  isGlobalCartDiscountApplied?: boolean;
   appliedPointsDiscountPercentage?: number;
   qualifyingPointsThreshold?: number;
+  pointsKickInQty?: number;
   pointsPerUnit: number;
   pointsEarned: number;
   isFloorEnforced: boolean;
@@ -221,6 +230,13 @@ export function calculateEffectiveVariantPrice(
   }
 
   // 4B. Product-Based Point Accumulation and Automatic Discount System
+  const effectiveKickInQty =
+    variant?.pointsKickInQty !== undefined && variant.pointsKickInQty !== null
+      ? Number(variant.pointsKickInQty)
+      : params.pointsKickInQty !== undefined && params.pointsKickInQty !== null
+      ? Number(params.pointsKickInQty)
+      : 0;
+
   const effectivePointsPerUnit =
     variant?.pointsPerUnit !== undefined && variant.pointsPerUnit !== null
       ? Number(variant.pointsPerUnit)
@@ -228,7 +244,7 @@ export function calculateEffectiveVariantPrice(
       ? Number(params.pointsPerUnit)
       : 0;
 
-  const pointsEarned = Math.round(effectivePointsPerUnit * qty * 100) / 100;
+  const pointsEarned = calculateItemEarnedPoints(qty, effectivePointsPerUnit, effectiveKickInQty);
 
   const effectiveThreshold =
     variant?.pointsThreshold !== undefined && variant.pointsThreshold !== null
@@ -244,17 +260,33 @@ export function calculateEffectiveVariantPrice(
       ? Number(params.pointsDiscountPercentage)
       : 0;
 
-  const accumulatedPoints = Number(params.accumulatedQualifyingPoints || 0);
+  const accumulatedPoints = Math.round(Number(params.accumulatedQualifyingPoints || 0) * 100) / 100;
 
   let isPointsDiscountApplied = false;
+  let isGlobalCartDiscountApplied = false;
+  let appliedPointsPct: number | undefined = undefined;
+
+  const globalCfg = params.globalCartPointsConfig;
   if (
+    globalCfg?.enabled &&
+    Number(globalCfg.pointsThreshold) > 0 &&
+    Number(globalCfg.discountPercentage) > 0 &&
+    accumulatedPoints >= Number(globalCfg.pointsThreshold)
+  ) {
+    // Global Cart Points Discount overrides individual product/variation discounts
+    isPointsDiscountApplied = true;
+    isGlobalCartDiscountApplied = true;
+    appliedPointsPct = Math.min(100, Math.max(0, Number(globalCfg.discountPercentage)));
+    const globalDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
+    postVolumePrice = globalDiscountedPrice;
+  } else if (
     effectiveThreshold > 0 &&
     accumulatedPoints >= effectiveThreshold &&
     effectivePointsDiscountPct > 0
   ) {
     isPointsDiscountApplied = true;
-    const pct = Math.min(100, Math.max(0, effectivePointsDiscountPct));
-    const pointsDiscountedPrice = Math.round(baseUnitPrice * (1 - pct / 100));
+    appliedPointsPct = Math.min(100, Math.max(0, effectivePointsDiscountPct));
+    const pointsDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
     postVolumePrice = Math.min(postVolumePrice, pointsDiscountedPrice);
   }
 
@@ -290,8 +322,15 @@ export function calculateEffectiveVariantPrice(
     appliedFlashSale,
     isVolumeWholesaleApplied,
     isPointsDiscountApplied,
-    appliedPointsDiscountPercentage: isPointsDiscountApplied ? effectivePointsDiscountPct : undefined,
-    qualifyingPointsThreshold: effectiveThreshold > 0 ? effectiveThreshold : undefined,
+    isGlobalCartDiscountApplied,
+    appliedPointsDiscountPercentage: isPointsDiscountApplied ? appliedPointsPct : undefined,
+    qualifyingPointsThreshold:
+      isGlobalCartDiscountApplied && globalCfg
+        ? Number(globalCfg.pointsThreshold)
+        : effectiveThreshold > 0
+        ? effectiveThreshold
+        : undefined,
+    pointsKickInQty: effectiveKickInQty > 0 ? effectiveKickInQty : undefined,
     pointsPerUnit: effectivePointsPerUnit,
     pointsEarned,
     isFloorEnforced,
@@ -304,18 +343,34 @@ export function calculateEffectiveVariantPrice(
 }
 
 /**
+ * Calculates points earned for a single line item, respecting optional kick-in quantity.
+ * When pointsKickInQty > 0, points start counting for every unit AFTER pointsKickInQty.
+ */
+export function calculateItemEarnedPoints(
+  quantity: number,
+  pointsPerUnit?: number,
+  pointsKickInQty?: number
+): number {
+  const qty = Number(quantity) || 0;
+  const pts = Number(pointsPerUnit) || 0;
+  const kickIn = Number(pointsKickInQty) || 0;
+  if (qty <= 0 || pts <= 0) return 0;
+  const eligibleQty = kickIn > 0 ? Math.max(0, qty - kickIn) : qty;
+  return Math.round(eligibleQty * pts * 100) / 100;
+}
+
+/**
  * Calculates total commercial points earned across disparate cart or order items.
- * Points earned = Configured points per unit × Purchased quantity
+ * Points earned = Configured points per unit × Eligible quantity (after optional kick-in qty)
  */
 export function calculateTotalCartPoints(
-  items: Array<{ quantity: number; pointsPerUnit?: number }>
+  items: Array<{ quantity: number; pointsPerUnit?: number; pointsKickInQty?: number }>
 ): number {
   if (!Array.isArray(items)) return 0;
-  const total = items.reduce((acc, it) => {
-    const qty = Number(it.quantity) || 0;
-    const pts = Number(it.pointsPerUnit) || 0;
-    return acc + qty * pts;
-  }, 0);
+  const total = items.reduce(
+    (acc, it) => acc + calculateItemEarnedPoints(it.quantity, it.pointsPerUnit, it.pointsKickInQty),
+    0
+  );
   return Math.round(total * 100) / 100;
 }
 

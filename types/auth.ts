@@ -280,7 +280,10 @@ export interface ProductAttribute {
 export interface ProductVariation {
   id: string;
   name?: string;
+  shortDescription?: string;
   description?: string;
+  features?: string[];
+  specifications?: Record<string, string>;
   sku?: string;
   price: number;
   discountPrice?: number;
@@ -306,6 +309,7 @@ export interface ProductVariation {
   maxPurchaseQuantity?: number;
   capacity?: number;
   capacityUnit?: string;
+  pointsKickInQty?: number;
   pointsPerUnit?: number;
   pointsThreshold?: number;
   pointsDiscountPercentage?: number;
@@ -404,6 +408,7 @@ export interface Product {
   volumeDiscountThreshold?: number;
   volumeDiscountPercentage?: number;
   volumeUnit?: string;
+  pointsKickInQty?: number;
   pointsPerUnit?: number;
   pointsThreshold?: number;
   pointsDiscountPercentage?: number;
@@ -411,4 +416,11 @@ export interface Product {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GlobalCartPointsConfig {
+  enabled: boolean;
+  pointsThreshold: number;
+  discountPercentage: number;
+  updatedAt?: string;
 }

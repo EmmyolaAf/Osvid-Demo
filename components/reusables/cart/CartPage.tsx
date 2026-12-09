@@ -9,7 +9,27 @@ import Link from "next/link";
 import { EmptyCartState } from "../checkout/EmptyState";
 
 export function CartPage() {
-  const { cart, clearBuyNow, subtotal, totalItems, totalCartPoints, isLoading, error } = useCart();
+  const {
+    cart,
+    clearBuyNow,
+    subtotal,
+    totalItems,
+    totalCartPoints,
+    accountQualifyingPoints,
+    globalCartPointsConfig,
+    isLoading,
+    error,
+  } = useCart();
+  const totalStackedPoints = Math.round((totalCartPoints + accountQualifyingPoints) * 100) / 100;
+  const targetThreshold =
+    globalCartPointsConfig?.enabled && globalCartPointsConfig.pointsThreshold > 0
+      ? globalCartPointsConfig.pointsThreshold
+      : cart.reduce((minT, it) => {
+          const t = Number(it.pointsThreshold) || 0;
+          if (t <= 0) return minT;
+          return minT === 0 ? t : Math.min(minT, t);
+        }, 0);
+  const pointsRemaining = targetThreshold > 0 ? Math.max(0, Math.round((targetThreshold - totalStackedPoints) * 100) / 100) : 0;
 
   if (isLoading) {
     return (
@@ -52,10 +72,30 @@ export function CartPage() {
           <div className="border rounded-lg p-6 sticky top-4">
             <h2 className="text-lg font-medium mb-4">Order Summary</h2>
             <div className="space-y-4">
-              {totalCartPoints > 0 && (
-                <div className="flex items-center justify-between text-xs bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 font-bold">
-                  <span>Qualifying Wholesale Points</span>
-                  <span className="font-mono text-sm text-amber-700">{totalCartPoints.toFixed(1)} pts</span>
+              {(totalCartPoints > 0 || accountQualifyingPoints > 0 || targetThreshold > 0) && (
+                <div className="space-y-1.5 text-xs bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 font-bold">
+                  <div className="flex items-center justify-between">
+                    <span>Stacked Points (Cart + Bank)</span>
+                    <span className="font-mono text-sm text-amber-700">{totalStackedPoints.toFixed(1)} pts</span>
+                  </div>
+                  {accountQualifyingPoints > 0 && (
+                    <div className="flex items-center justify-between text-[11px] font-medium text-amber-800/90">
+                      <span>Cart: +{totalCartPoints.toFixed(1)} pts • Points Bank: {accountQualifyingPoints.toFixed(1)} pts</span>
+                    </div>
+                  )}
+                  {targetThreshold > 0 && (
+                    <div className="text-[11px] font-semibold pt-0.5">
+                      {pointsRemaining === 0 ? (
+                        <span className="text-emerald-700">
+                          Threshold ({targetThreshold} pts) reached — Discount applied!
+                        </span>
+                      ) : (
+                        <span className="text-indigo-700">
+                          Need {pointsRemaining.toFixed(1)} more pts to reach {targetThreshold} pts discount
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
               <div className="flex justify-between">

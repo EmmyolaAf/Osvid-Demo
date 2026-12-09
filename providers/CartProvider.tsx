@@ -11,10 +11,14 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { PricingTierItem } from "@/types/auth";
-import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
+import { calculateEffectiveVariantPrice, calculateItemEarnedPoints } from "@/lib/pricing/variant-pricing-engine";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase/client";
-import { cleanFirestoreData } from "@/lib/firebase/firestore";
+import {
+  cleanFirestoreData,
+  GlobalCartPointsSettings,
+  subscribeToGlobalCartPointsSettings,
+} from "@/lib/firebase/firestore";
 import { doc, getDoc, setDoc, deleteDoc, collection } from "firebase/firestore";
 
 const LOCAL_STORAGE_KEY = "osvid_persistent_cart_v2";
@@ -74,6 +78,7 @@ export type CartItem = {
   volumeDiscountThreshold?: number;
   volumeDiscountPercentage?: number;
   volumeUnit?: string;
+  pointsKickInQty?: number;
   pointsPerUnit?: number;
   pointsThreshold?: number;
   pointsDiscountPercentage?: number;
@@ -84,7 +89,8 @@ export type CartItem = {
 export function getEffectiveCartItemPrice(
   item: CartItem,
   allItems?: CartItem[],
-  accountQualifyingPoints: number = 0
+  accountQualifyingPoints: number = 0,
+  globalCartPointsConfig?: GlobalCartPointsSettings
 ): {
   unitPrice: number;
   baseUnitPrice: number;
@@ -92,6 +98,7 @@ export function getEffectiveCartItemPrice(
   discountPercentage: number;
   isVolumeDiscountApplied: boolean;
   isPointsDiscountApplied: boolean;
+  isGlobalCartDiscountApplied?: boolean;
   appliedPointsDiscountPercentage?: number;
   qualifyingPointsThreshold?: number;
   pointsPerUnit: number;
@@ -113,7 +120,7 @@ export function getEffectiveCartItemPrice(
   const totalCartPoints =
     Math.round(
       (allItems && allItems.length > 0 ? allItems : [item]).reduce(
-        (acc, i) => acc + Number(i.quantity) * (Number(i.pointsPerUnit) || 0),
+        (acc, i) => acc + calculateItemEarnedPoints(i.quantity, i.pointsPerUnit, i.pointsKickInQty),
         0
       ) * 100
     ) / 100;
@@ -127,6 +134,7 @@ export function getEffectiveCartItemPrice(
       salePrice: item.priceData.discountedPrice,
       pricingTiers: item.pricingTiers,
       capacity: item.capacity,
+      pointsKickInQty: item.pointsKickInQty,
       pointsPerUnit: item.pointsPerUnit,
       pointsThreshold: item.pointsThreshold,
       pointsDiscountPercentage: item.pointsDiscountPercentage,
@@ -136,16 +144,20 @@ export function getEffectiveCartItemPrice(
     cumulativeProductVolume: cumulativeVolume,
     volumeDiscountThreshold: item.volumeDiscountThreshold,
     volumeDiscountPercentage: item.volumeDiscountPercentage,
+    pointsKickInQty: item.pointsKickInQty,
     pointsPerUnit: item.pointsPerUnit,
     pointsThreshold: item.pointsThreshold,
     pointsDiscountPercentage: item.pointsDiscountPercentage,
     accumulatedQualifyingPoints: totalAccumulatedPoints,
+    globalCartPointsConfig,
   });
 
   const volUnit = item.volumeUnit || item.capacityUnit || "Liters";
 
   let discountReason: string | undefined = undefined;
-  if (engineResult.isPointsDiscountApplied) {
+  if (engineResult.isGlobalCartDiscountApplied) {
+    discountReason = `Cart Points Discount (${engineResult.appliedPointsDiscountPercentage}% off)`;
+  } else if (engineResult.isPointsDiscountApplied) {
     discountReason = `Points Qualified (${engineResult.appliedPointsDiscountPercentage || item.pointsDiscountPercentage}% off)`;
   } else if (engineResult.isVolumeWholesaleApplied) {
     discountReason = `Volume Wholesale (${cumulativeVolume} ${volUnit} reached)`;
@@ -162,10 +174,11 @@ export function getEffectiveCartItemPrice(
     discountPercentage: engineResult.discountPercentage,
     isVolumeDiscountApplied: engineResult.isVolumeWholesaleApplied,
     isPointsDiscountApplied: engineResult.isPointsDiscountApplied,
+    isGlobalCartDiscountApplied: engineResult.isGlobalCartDiscountApplied,
     appliedPointsDiscountPercentage: engineResult.appliedPointsDiscountPercentage,
-    qualifyingPointsThreshold: item.pointsThreshold,
+    qualifyingPointsThreshold: engineResult.qualifyingPointsThreshold,
     pointsPerUnit: Number(item.pointsPerUnit) || 0,
-    pointsEarned: (Number(item.pointsPerUnit) || 0) * item.quantity,
+    pointsEarned: engineResult.pointsEarned,
     cumulativeVolume,
     volumeThreshold: item.volumeDiscountThreshold ? Number(item.volumeDiscountThreshold) : undefined,
     volumeUnit: volUnit,
@@ -186,6 +199,8 @@ interface CartContextType {
   totalItems: number;
   subtotal: number;
   totalCartPoints: number;
+  accountQualifyingPoints: number;
+  globalCartPointsConfig: GlobalCartPointsSettings;
   isCartOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
@@ -209,7 +224,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, userProfile } = useAuth();
   const accountQualifyingPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
+  const [globalCartPointsConfig, setGlobalCartPointsConfig] = useState<GlobalCartPointsSettings>({
+    enabled: false,
+    pointsThreshold: 0,
+    discountPercentage: 0,
+  });
   const [cart, setCart] = useState<CartItem[]>([]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToGlobalCartPointsSettings(setGlobalCartPointsConfig);
+    return () => unsubscribe();
+  }, []);
   const [buyNowItem, setBuyNowItemState] = useState<CartItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -596,14 +621,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { totalItems, subtotal, totalCartPoints } = useMemo(() => {
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = cart.reduce((sum, item) => {
-      const { unitPrice } = getEffectiveCartItemPrice(item, cart, accountQualifyingPoints);
+      const { unitPrice } = getEffectiveCartItemPrice(
+        item,
+        cart,
+        accountQualifyingPoints,
+        globalCartPointsConfig
+      );
       return sum + unitPrice * item.quantity;
     }, 0);
     const totalCartPoints = Math.round(
-      cart.reduce((sum, item) => sum + (Number(item.pointsPerUnit) || 0) * item.quantity, 0) * 100
+      cart.reduce(
+        (sum, item) => sum + calculateItemEarnedPoints(item.quantity, item.pointsPerUnit, item.pointsKickInQty),
+        0
+      ) * 100
     ) / 100;
     return { totalItems, subtotal, totalCartPoints };
-  }, [cart, accountQualifyingPoints]);
+  }, [cart, accountQualifyingPoints, globalCartPointsConfig]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
@@ -619,6 +652,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         totalItems,
         subtotal,
         totalCartPoints,
+        accountQualifyingPoints,
+        globalCartPointsConfig,
         isCartOpen,
         openCart,
         closeCart,

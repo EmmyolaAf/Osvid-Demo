@@ -252,6 +252,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /discount_settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin() || (isSubscriptionOperational() && hasManagerPermission('canManageDiscounts'));
+    }
+
     // ===============================================================
     // 5. RUNTIME & SYSTEM SETTINGS
     // ===============================================================

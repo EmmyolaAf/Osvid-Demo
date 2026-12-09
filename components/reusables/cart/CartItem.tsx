@@ -13,7 +13,7 @@ interface CartItemProps {
 }
 
 export function CartItem({ item }: CartItemProps) {
-  const { updateQuantity, removeFromCart, cart } = useCart();
+  const { updateQuantity, removeFromCart, cart, globalCartPointsConfig } = useCart();
   const { userProfile } = useAuth();
   const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
   const [isUpdating, setIsUpdating] = useState(false);
@@ -40,7 +40,7 @@ export function CartItem({ item }: CartItemProps) {
   };
 
   // Authoritative dynamic tier and volume pricing calculation
-  const effective = getEffectiveCartItemPrice(item, cart, accountPoints);
+  const effective = getEffectiveCartItemPrice(item, cart, accountPoints, globalCartPointsConfig);
   const isDiscountActive = effective.discountPercentage > 0;
   const itemSubtotal = effective.unitPrice * item.quantity;
 

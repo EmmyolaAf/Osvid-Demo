@@ -126,6 +126,11 @@ export function ProductFormModal({
   );
 
   // Commercial Points & Threshold Strategy (Simple Product)
+  const [pointsKickInQty, setPointsKickInQty] = useState(
+    editingProduct?.pointsKickInQty !== undefined && editingProduct.pointsKickInQty !== null
+      ? editingProduct.pointsKickInQty.toString()
+      : ""
+  );
   const [pointsPerUnit, setPointsPerUnit] = useState(
     editingProduct?.pointsPerUnit !== undefined && editingProduct.pointsPerUnit !== null
       ? editingProduct.pointsPerUnit.toString()
@@ -248,6 +253,10 @@ export function ProductFormModal({
       stockQuantity: parseInt(stockQuantity, 10) || 50,
       stockStatus: "in_stock",
       manageStock: true,
+      pointsKickInQty:
+        pointsKickInQty !== "" && !isNaN(Number(pointsKickInQty))
+          ? Number(pointsKickInQty)
+          : undefined,
       pointsPerUnit: pointsPerUnit ? parseFloat(pointsPerUnit) : undefined,
       pointsThreshold: pointsThreshold ? parseFloat(pointsThreshold) : undefined,
       pointsDiscountPercentage: pointsDiscountPercentage
@@ -446,6 +455,10 @@ export function ProductFormModal({
       weight: weight.trim() || undefined,
       price: primaryPrice,
       discountPrice: discountPrice ? parseFloat(discountPrice) : undefined,
+      pointsKickInQty:
+        pointsKickInQty !== "" && !isNaN(Number(pointsKickInQty))
+          ? Number(pointsKickInQty)
+          : undefined,
       pointsPerUnit:
         pointsPerUnit !== "" && !isNaN(Number(pointsPerUnit))
           ? Number(pointsPerUnit)
@@ -831,24 +844,27 @@ export function ProductFormModal({
                     {variations.map((v, idx) => (
                       <div
                         key={v.id}
-                        className="p-3.5 flex items-center justify-between hover:bg-slate-50/60 transition-colors text-xs"
+                        className="p-4 space-y-3 hover:bg-slate-50/40 transition-colors text-xs"
                       >
-                        <div className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">
                               {idx + 1}
                             </span>
-                            <span className="font-bold text-slate-900">{v.name}</span>
-                            <span className="font-mono text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                              {v.sku}
-                            </span>
+                            <Input
+                              value={v.name || ""}
+                              onChange={(e) => handleUpdateVariation(v.id, "name", e.target.value)}
+                              placeholder="Variation Name"
+                              className="h-8 text-xs font-bold rounded-xl w-44 sm:w-56"
+                            />
+                            <Input
+                              value={v.sku || ""}
+                              onChange={(e) => handleUpdateVariation(v.id, "sku", e.target.value)}
+                              placeholder="SKU"
+                              className="h-8 text-[11px] font-mono rounded-xl w-28"
+                            />
                           </div>
-                          {v.description && (
-                            <p className="text-[11px] text-slate-500 pl-7">{v.description}</p>
-                          )}
-                        </div>
 
-                        <div className="flex items-center gap-3">
                           <button
                             type="button"
                             onClick={() => handleRemoveVariation(v.id)}
@@ -857,6 +873,57 @@ export function ProductFormModal({
                           >
                             <Trash2 size={14} />
                           </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-7">
+                          <div>
+                            <Label className="text-[10px] font-bold text-slate-600 block mb-1">
+                              Variation Short Description (Optional)
+                            </Label>
+                            <Input
+                              value={v.shortDescription || ""}
+                              onChange={(e) =>
+                                handleUpdateVariation(v.id, "shortDescription", e.target.value)
+                              }
+                              placeholder="Brief summary shown on option selection"
+                              className="h-8 text-xs rounded-xl"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-[10px] font-bold text-slate-600 block mb-1">
+                              Variation Features (Optional, comma-separated)
+                            </Label>
+                            <Input
+                              value={Array.isArray(v.features) ? v.features.join(", ") : ""}
+                              onChange={(e) =>
+                                handleUpdateVariation(
+                                  v.id,
+                                  "features",
+                                  e.target.value
+                                    .split(",")
+                                    .map((f) => f.trim())
+                                    .filter(Boolean)
+                                )
+                              }
+                              placeholder="e.g. Fast-setting, Waterproof, Industrial grade"
+                              className="h-8 text-xs rounded-xl"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="pl-7">
+                          <Label className="text-[10px] font-bold text-slate-600 block mb-1">
+                            Variation Full Description / Specifications (Optional)
+                          </Label>
+                          <textarea
+                            value={v.description || ""}
+                            onChange={(e) =>
+                              handleUpdateVariation(v.id, "description", e.target.value)
+                            }
+                            rows={2}
+                            placeholder="Detailed specifications for this specific variation..."
+                            className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-orange-500 resize-none"
+                          />
                         </div>
                       </div>
                     ))}
@@ -920,7 +987,22 @@ export function ProductFormModal({
                       accumulated qualifying point balance reaches this product&apos;s threshold.
                     </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                      <div>
+                        <Label className="text-[11px] font-bold text-indigo-950 mb-1 block">
+                          Kick-in Qty (Optional)
+                        </Label>
+                        <Input
+                          type="number"
+                          step="1"
+                          min="0"
+                          value={pointsKickInQty}
+                          onChange={(e) => setPointsKickInQty(e.target.value)}
+                          placeholder="e.g. 5 (starts after 5)"
+                          className="h-9 text-xs rounded-xl bg-white font-mono font-bold"
+                        />
+                      </div>
+
                       <div>
                         <Label className="text-[11px] font-bold text-indigo-950 mb-1 block">
                           Points per Unit
@@ -1036,7 +1118,7 @@ export function ProductFormModal({
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 text-xs min-w-0">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 text-xs min-w-0">
                             <div>
                               <Label className="text-[10px] font-bold text-slate-600 block mb-1">
                                 Regular Price (₦) *
@@ -1072,6 +1154,27 @@ export function ProductFormModal({
                                 }
                                 placeholder="Optional"
                                 className="h-8 text-xs font-mono text-emerald-700 rounded-xl"
+                              />
+                            </div>
+
+                            <div>
+                              <Label className="text-[10px] font-bold text-indigo-900 block mb-1">
+                                Kick-in Qty
+                              </Label>
+                              <Input
+                                type="number"
+                                step="1"
+                                min="0"
+                                value={v.pointsKickInQty ?? ""}
+                                onChange={(e) =>
+                                  handleUpdateVariation(
+                                    v.id,
+                                    "pointsKickInQty",
+                                    e.target.value ? parseInt(e.target.value, 10) : undefined
+                                  )
+                                }
+                                placeholder="e.g. 5"
+                                className="h-8 text-xs font-mono rounded-xl bg-indigo-50/50"
                               />
                             </div>
 
