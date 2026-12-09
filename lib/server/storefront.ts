@@ -64,7 +64,7 @@ export type StorefrontResult<T> =
   | { success: true; data: T; error?: never }
   | { success: false; error: string; data?: never };
 
-function withTimeout<T>(promise: Promise<T>, ms = 2500): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms = 8000): Promise<T> {
   return Promise.race([
     promise,
     new Promise<never>((_, reject) =>
@@ -384,16 +384,12 @@ export async function getServerServices(): Promise<StorefrontResult<Service[]>> 
         });
     }
 
-    if (services.length === 0) {
-      services = getLocalServices();
-    }
-
     return { success: true, data: services };
   } catch (error: any) {
-    console.warn("Server Firestore getServices falling back to local services:", error?.message);
+    console.warn("Server Firestore getServices error:", error?.message);
     return {
       success: true,
-      data: getLocalServices(),
+      data: [],
     };
   }
 }
@@ -463,18 +459,12 @@ export async function getServerServiceBySlug(
       }
     }
 
-    const localMatch = getLocalServices().find((s) => s.slug === slug || s._id === slug);
-    if (localMatch) {
-      return { success: true, data: localMatch };
-    }
-
     return { success: true, data: null };
   } catch (error: any) {
-    console.warn(`Server Firestore getServiceBySlug (${slug}) fallback to local:`, error?.message);
-    const localMatch = getLocalServices().find((s) => s.slug === slug || s._id === slug);
+    console.warn(`Server Firestore getServiceBySlug (${slug}) error:`, error?.message);
     return {
       success: true,
-      data: localMatch || null,
+      data: null,
     };
   }
 }
@@ -524,12 +514,12 @@ export async function getServerBlogPosts(): Promise<StorefrontResult<BlogPost[]>
         };
       });
 
-    return { success: true, data: posts.length > 0 ? posts : getLocalBlogPosts() };
+    return { success: true, data: posts };
   } catch (error: any) {
-    console.warn("Server Firestore getBlogPosts falling back to local posts:", error?.message);
+    console.warn("Server Firestore getBlogPosts error:", error?.message);
     return {
       success: true,
-      data: getLocalBlogPosts(),
+      data: [],
     };
   }
 }
@@ -584,18 +574,12 @@ export async function getServerBlogPostBySlug(
       }
     }
 
-    const localPost = getLocalBlogPosts().find((p) => p.slug === slug || p.id === slug);
-    if (localPost) {
-      return { success: true, data: localPost };
-    }
-
     return { success: true, data: null };
   } catch (error: any) {
-    console.warn(`Server Firestore getBlogPostBySlug (${slug}) fallback to local:`, error?.message);
-    const localPost = getLocalBlogPosts().find((p) => p.slug === slug || p.id === slug);
+    console.warn(`Server Firestore getBlogPostBySlug (${slug}) error:`, error?.message);
     return {
       success: true,
-      data: localPost || null,
+      data: null,
     };
   }
 }

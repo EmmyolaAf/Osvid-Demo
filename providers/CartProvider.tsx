@@ -14,11 +14,35 @@ import { PricingTierItem } from "@/types/auth";
 import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase/client";
+import { cleanFirestoreData } from "@/lib/firebase/firestore";
 import { doc, getDoc, setDoc, deleteDoc, collection } from "firebase/firestore";
 
 const LOCAL_STORAGE_KEY = "osvid_persistent_cart_v2";
 const CART_META_KEY = "osvid_cart_meta_v2";
+const GUEST_CART_ID_KEY = "osvid_guest_cart_id_v1";
 const LEGACY_STORAGE_KEYS = ["cart", "osvid_cart_items"];
+
+function getOrCreateGuestCartId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    let id = localStorage.getItem(GUEST_CART_ID_KEY) || "";
+    if (!id) {
+      const match = document.cookie.match(new RegExp(`(?:^|; )${GUEST_CART_ID_KEY}=([^;]*)`));
+      if (match && match[1]) id = decodeURIComponent(match[1]);
+    }
+    if (!id || id.length < 16) {
+      id =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `guest_${crypto.randomUUID()}`
+          : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 12)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+    localStorage.setItem(GUEST_CART_ID_KEY, id);
+    document.cookie = `${GUEST_CART_ID_KEY}=${encodeURIComponent(id)}; path=/; max-age=31536000; SameSite=Lax`;
+    return id;
+  } catch {
+    return "";
+  }
+}
 
 // Standardized type definitions
 type PriceData = {
@@ -315,66 +339,118 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     loadInitialCart();
   }, []);
 
-  // 2. Synchronize with Firestore when user is logged in
+  // 2. Synchronize with Cloud Firestore for BOTH signed-in users (user_carts) and guests (guest_carts)
   useEffect(() => {
-    const currentUserId = user?.uid;
-    if (!currentUserId || isLoading) return;
+    if (isLoading) return;
 
     let isMounted = true;
+    const currentUserId = user?.uid;
+    const guestCartId = getOrCreateGuestCartId();
+
     async function syncCloudCart() {
       try {
-        const cartDocRef = doc(collection(db, "user_carts"), currentUserId);
-        const cartSnap = await getDoc(cartDocRef);
+        if (currentUserId) {
+          const userCartRef = doc(collection(db, "user_carts"), currentUserId);
+          const guestCartRef = guestCartId ? doc(collection(db, "guest_carts"), guestCartId) : null;
 
-        if (!isMounted) return;
+          const [userSnap, guestSnap] = await Promise.all([
+            getDoc(userCartRef),
+            guestCartRef ? getDoc(guestCartRef).catch(() => null) : Promise.resolve(null),
+          ]);
 
-        if (cartSnap.exists()) {
-          const cloudData = cartSnap.data() as { items?: CartItem[] } | undefined;
-          const cloudItems: CartItem[] = Array.isArray(cloudData?.items) ? cloudData.items : [];
+          if (!isMounted) return;
 
-          // Smart merge: combine local guest cart items with cloud items
+          const cloudUserItems: CartItem[] =
+            userSnap.exists() && Array.isArray((userSnap.data() as any)?.items)
+              ? (userSnap.data() as any).items
+              : [];
+          const cloudGuestItems: CartItem[] =
+            guestSnap && guestSnap.exists() && Array.isArray((guestSnap.data() as any)?.items)
+              ? (guestSnap.data() as any).items
+              : [];
+
+          let mergedItemsSnapshot: CartItem[] = [];
           setCart((localCart) => {
             const mergedMap = new Map<string, CartItem>();
+            const addOrMax = (items: CartItem[]) => {
+              items.forEach((ci) => {
+                const key = `${ci.id}_${ci.variationId || ci.variant || "default"}`;
+                const existing = mergedMap.get(key);
+                if (existing) {
+                  mergedMap.set(key, {
+                    ...existing,
+                    quantity: Math.max(existing.quantity, ci.quantity),
+                  });
+                } else {
+                  mergedMap.set(key, ci);
+                }
+              });
+            };
 
-            // Add cloud items first
-            cloudItems.forEach((ci) => {
-              const key = `${ci.id}_${ci.variationId || ci.variant || "default"}`;
-              mergedMap.set(key, ci);
-            });
+            addOrMax(cloudUserItems);
+            addOrMax(cloudGuestItems);
+            addOrMax(localCart);
 
-            // Merge local items
-            localCart.forEach((li) => {
-              const key = `${li.id}_${li.variationId || li.variant || "default"}`;
-              const existing = mergedMap.get(key);
-              if (existing) {
-                // If in both, take higher quantity or latest
-                mergedMap.set(key, {
-                  ...existing,
-                  quantity: Math.max(existing.quantity, li.quantity),
-                });
-              } else {
-                mergedMap.set(key, li);
-              }
-            });
-
-            const merged = Array.from(mergedMap.values());
+            mergedItemsSnapshot = Array.from(mergedMap.values());
             if (typeof window !== "undefined") {
               try {
-                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-              } catch { }
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mergedItemsSnapshot));
+              } catch {}
             }
-            return merged;
+            return mergedItemsSnapshot;
           });
-        } else if (cart.length > 0) {
-          // Push initial local items to user's cloud cart
-          await setDoc(cartDocRef, {
-            items: cart,
-            userId: currentUserId,
-            updatedAt: new Date().toISOString(),
-          });
+
+          if (mergedItemsSnapshot.length > 0) {
+            await setDoc(userCartRef, {
+              items: cleanFirestoreData(mergedItemsSnapshot),
+              userId: currentUserId,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+          if (guestCartRef && cloudGuestItems.length > 0) {
+            await deleteDoc(guestCartRef).catch(() => {});
+          }
+        } else if (guestCartId) {
+          const guestCartRef = doc(collection(db, "guest_carts"), guestCartId);
+          const guestSnap = await getDoc(guestCartRef);
+          if (!isMounted) return;
+
+          if (guestSnap.exists()) {
+            const cloudItems: CartItem[] = Array.isArray((guestSnap.data() as any)?.items)
+              ? (guestSnap.data() as any).items
+              : [];
+            if (cloudItems.length > 0) {
+              setCart((localCart) => {
+                const mergedMap = new Map<string, CartItem>();
+                cloudItems.forEach((ci) => {
+                  const key = `${ci.id}_${ci.variationId || ci.variant || "default"}`;
+                  mergedMap.set(key, ci);
+                });
+                localCart.forEach((li) => {
+                  const key = `${li.id}_${li.variationId || li.variant || "default"}`;
+                  const existing = mergedMap.get(key);
+                  if (existing) {
+                    mergedMap.set(key, {
+                      ...existing,
+                      quantity: Math.max(existing.quantity, li.quantity),
+                    });
+                  } else {
+                    mergedMap.set(key, li);
+                  }
+                });
+                const merged = Array.from(mergedMap.values());
+                if (typeof window !== "undefined") {
+                  try {
+                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
+                  } catch {}
+                }
+                return merged;
+              });
+            }
+          }
         }
       } catch (cloudErr) {
-        console.warn("Could not synchronize user cart with Firestore:", cloudErr);
+        console.warn("Could not synchronize cart with Firestore:", cloudErr);
       }
     }
 
@@ -385,7 +461,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.uid, isLoading]);
 
-  // 3. Save cart to persistent local storage on changes and debounced write to Cloud
+  // 3. Save cart to persistent local storage & Cloud Firestore (for both logged-in users and guests)
   useEffect(() => {
     if (isLoading) return;
 
@@ -397,11 +473,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const now = new Date().toISOString();
     setCartUpdatedAt(now);
 
-    // Persist to browser LocalStorage for both guests and signed-in users
     try {
       if (typeof window !== "undefined") {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cart));
-        sessionStorage.setItem("cart", JSON.stringify(cart)); // backwards compatibility
+        sessionStorage.setItem("cart", JSON.stringify(cart));
 
         const currentMetaRaw = localStorage.getItem(CART_META_KEY);
         const currentMeta = currentMetaRaw ? JSON.parse(currentMetaRaw) : {};
@@ -417,27 +492,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       console.error("Cart save error:", err);
     }
 
-    // Debounced Firestore sync for authenticated users
     const currentUserId = user?.uid;
-    if (currentUserId) {
-      if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
-      syncTimeoutRef.current = setTimeout(async () => {
-        try {
-          const cartDocRef = doc(collection(db, "user_carts"), currentUserId);
-          if (cart.length === 0) {
-            await deleteDoc(cartDocRef);
-          } else {
-            await setDoc(cartDocRef, {
-              items: cart,
-              userId: currentUserId,
-              updatedAt: now,
-            });
-          }
-        } catch (syncErr) {
-          console.warn("Debounced cloud cart sync error:", syncErr);
+    const guestCartId = !currentUserId ? getOrCreateGuestCartId() : "";
+    if (!currentUserId && !guestCartId) return;
+
+    if (syncTimeoutRef.current) clearTimeout(syncTimeoutRef.current);
+    syncTimeoutRef.current = setTimeout(async () => {
+      try {
+        const cartDocRef = currentUserId
+          ? doc(collection(db, "user_carts"), currentUserId)
+          : doc(collection(db, "guest_carts"), guestCartId);
+
+        if (cart.length === 0) {
+          await deleteDoc(cartDocRef);
+        } else {
+          await setDoc(cartDocRef, {
+            items: cleanFirestoreData(cart),
+            ...(currentUserId ? { userId: currentUserId } : { guestCartId }),
+            updatedAt: now,
+          });
         }
-      }, 800);
-    }
+      } catch (syncErr) {
+        console.warn("Cloud cart sync error:", syncErr);
+      }
+    }, 350);
   }, [cart, isLoading, user?.uid]);
 
   const addToCart = useCallback(

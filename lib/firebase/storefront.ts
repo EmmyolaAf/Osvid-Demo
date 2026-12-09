@@ -293,7 +293,7 @@ export async function getServices(): Promise<StorefrontResult<Service[]>> {
     const q = query(servicesRef, orderBy("priority", "asc"));
     const snapshot = await getDocs(q);
 
-    let services: Service[] = snapshot.docs.map((d) => {
+    const services: Service[] = snapshot.docs.map((d) => {
       const data = d.data();
       return {
         _id: d.id,
@@ -305,16 +305,12 @@ export async function getServices(): Promise<StorefrontResult<Service[]>> {
       };
     });
 
-    if (services.length === 0) {
-      services = getLocalServices();
-    }
-
     return { success: true, data: services };
   } catch (error: any) {
-    console.warn("Firestore getServices fallback to local services:", error);
+    console.warn("Firestore getServices error:", error);
     return {
       success: true,
-      data: getLocalServices(),
+      data: [],
     };
   }
 }
@@ -365,18 +361,12 @@ export async function getServiceBySlug(
       return { success: true, data: service };
     }
 
-    const localMatch = getLocalServices().find((s) => s.slug === slug || s._id === slug);
-    if (localMatch) {
-      return { success: true, data: localMatch };
-    }
-
     return { success: true, data: null };
   } catch (error: any) {
-    console.warn("Firestore getServiceBySlug fallback to local:", error);
-    const localMatch = getLocalServices().find((s) => s.slug === slug || s._id === slug);
+    console.warn("Firestore getServiceBySlug error:", error);
     return {
       success: true,
-      data: localMatch || null,
+      data: null,
     };
   }
 }
@@ -417,12 +407,12 @@ export async function getBlogPosts(): Promise<StorefrontResult<BlogPost[]>> {
       };
     });
 
-    return { success: true, data: posts.length > 0 ? posts : defaultBlogPosts };
+    return { success: true, data: posts };
   } catch (error: any) {
-    console.warn("Firestore getBlogPosts fallback to local:", error);
+    console.warn("Firestore getBlogPosts error:", error);
     return {
       success: true,
-      data: defaultBlogPosts,
+      data: [],
     };
   }
 }

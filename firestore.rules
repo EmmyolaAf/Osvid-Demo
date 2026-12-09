@@ -406,5 +406,10 @@ service cloud.firestore {
     match /user_carts/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
+
+    // Persistent Guest Carts (keyed by client-generated UUID >= 16 chars)
+    match /guest_carts/{cartId} {
+      allow read, write: if cartId.size() >= 16;
+    }
   }
 }
