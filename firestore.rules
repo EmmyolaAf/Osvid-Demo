@@ -161,10 +161,14 @@ service cloud.firestore {
         (isSuperAdmin() || isSubscriptionOperational())
       );
 
-      // Updates: Admin can edit any product and stock; Manager requires permission
+      // Updates: Admin can edit any product and stock; Manager with canManageProducts can edit;
+      // Manager with canManageInventory can adjust stock fields only
       allow update: if isAdmin() || (
-        hasManagerPermission('canManageProducts') &&
-        (isSuperAdmin() || isSubscriptionOperational())
+        (isSuperAdmin() || isSubscriptionOperational()) && (
+          hasManagerPermission('canManageProducts') ||
+          (hasManagerPermission('canManageInventory') &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockQuantity', 'stockStatus', 'updatedAt']))
+        )
       );
 
       // Deletion: Admin alone can delete products
