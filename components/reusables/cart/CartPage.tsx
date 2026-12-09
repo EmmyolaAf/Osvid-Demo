@@ -13,6 +13,7 @@ export function CartPage() {
     cart,
     clearBuyNow,
     subtotal,
+    subtotalWithoutPoints,
     totalItems,
     totalCartPoints,
     accountQualifyingPoints,
@@ -29,7 +30,17 @@ export function CartPage() {
           if (t <= 0) return minT;
           return minT === 0 ? t : Math.min(minT, t);
         }, 0);
-  const pointsRemaining = targetThreshold > 0 ? Math.max(0, Math.round((targetThreshold - totalStackedPoints) * 100) / 100) : 0;
+  const targetDiscountPct =
+    globalCartPointsConfig?.enabled && globalCartPointsConfig.pointsThreshold > 0
+      ? globalCartPointsConfig.discountPercentage
+      : cart.reduce((maxD, it) => Math.max(maxD, Number(it.pointsDiscountPercentage) || 0), 0);
+  const pointsRemaining =
+    targetThreshold > 0
+      ? Math.max(0, Math.round((targetThreshold - totalStackedPoints) * 100) / 100)
+      : 0;
+  const progressPct =
+    targetThreshold > 0 ? Math.min(100, Math.round((totalStackedPoints / targetThreshold) * 100)) : 0;
+  const pointsSavings = Math.max(0, subtotalWithoutPoints - subtotal);
 
   if (isLoading) {
     return (
@@ -73,44 +84,87 @@ export function CartPage() {
             <h2 className="text-lg font-medium mb-4">Order Summary</h2>
             <div className="space-y-4">
               {(totalCartPoints > 0 || accountQualifyingPoints > 0 || targetThreshold > 0) && (
-                <div className="space-y-1.5 text-xs bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 font-bold">
-                  <div className="flex items-center justify-between">
-                    <span>Stacked Points (Cart + Bank)</span>
-                    <span className="font-mono text-sm text-amber-700">{totalStackedPoints.toFixed(1)} pts</span>
+                <div className="space-y-2 text-xs bg-amber-50 p-3.5 rounded-xl border border-amber-200 text-amber-900">
+                  <div className="flex items-center justify-between font-bold">
+                    <span>Cart Points Progress</span>
+                    <span className="font-mono text-sm text-amber-800">
+                      {totalStackedPoints.toFixed(1)}
+                      {targetThreshold > 0 ? ` / ${targetThreshold} pts` : " pts"}
+                    </span>
                   </div>
-                  {accountQualifyingPoints > 0 && (
-                    <div className="flex items-center justify-between text-[11px] font-medium text-amber-800/90">
-                      <span>Cart: +{totalCartPoints.toFixed(1)} pts • Points Bank: {accountQualifyingPoints.toFixed(1)} pts</span>
+
+                  {targetThreshold > 0 && (
+                    <div className="w-full h-2 bg-amber-200/80 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          pointsRemaining === 0 ? "bg-emerald-600" : "bg-orange-600"
+                        }`}
+                        style={{ width: `${progressPct}%` }}
+                      />
                     </div>
                   )}
+
+                  {accountQualifyingPoints > 0 && (
+                    <p className="text-[11px] font-medium text-amber-800/90">
+                      This cart: +{totalCartPoints.toFixed(1)} pts • Points Bank: {accountQualifyingPoints.toFixed(1)} pts
+                    </p>
+                  )}
+
                   {targetThreshold > 0 && (
-                    <div className="text-[11px] font-semibold pt-0.5">
+                    <p className="text-[11px] font-bold pt-0.5">
                       {pointsRemaining === 0 ? (
                         <span className="text-emerald-700">
-                          Threshold ({targetThreshold} pts) reached — Discount applied!
+                          {targetDiscountPct > 0
+                            ? `${targetDiscountPct}% Points Discount Active!`
+                            : "Points threshold reached — discount applied!"}
                         </span>
                       ) : (
-                        <span className="text-indigo-700">
-                          Need {pointsRemaining.toFixed(1)} more pts to reach {targetThreshold} pts discount
+                        <span className="text-indigo-800">
+                          You need {pointsRemaining.toFixed(1)} more{" "}
+                          {pointsRemaining === 1 ? "point" : "points"} to unlock{" "}
+                          {targetDiscountPct > 0 ? `${targetDiscountPct}% off` : "your discount"}!
                         </span>
                       )}
-                    </div>
+                    </p>
                   )}
                 </div>
               )}
-              <div className="flex justify-between">
+
+              <div className="flex justify-between items-baseline">
                 <span>Subtotal</span>
-                <span>₦{subtotal.toLocaleString()}</span>
+                <div className="flex items-baseline gap-2">
+                  {pointsSavings > 0 && (
+                    <span className="text-xs text-slate-400 line-through font-normal">
+                      ₦{subtotalWithoutPoints.toLocaleString()}
+                    </span>
+                  )}
+                  <span className="font-bold text-slate-900">₦{subtotal.toLocaleString()}</span>
+                </div>
               </div>
+
+              {pointsSavings > 0 && (
+                <div className="flex justify-between text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200">
+                  <span>Points Discount Savings</span>
+                  <span>-₦{pointsSavings.toLocaleString()}</span>
+                </div>
+              )}
+
               <div className="flex justify-between">
                 <span>Shipping</span>
                 <span className="text-muted-foreground">
                   Calculated at checkout
                 </span>
               </div>
-              <div className="border-t pt-4 flex justify-between font-medium">
+              <div className="border-t pt-4 flex justify-between items-baseline font-bold">
                 <span>Total</span>
-                <span>₦{subtotal.toLocaleString()}</span>
+                <div className="flex items-baseline gap-2">
+                  {pointsSavings > 0 && (
+                    <span className="text-xs text-slate-400 line-through font-normal">
+                      ₦{subtotalWithoutPoints.toLocaleString()}
+                    </span>
+                  )}
+                  <span className="text-lg font-black text-orange-600">₦{subtotal.toLocaleString()}</span>
+                </div>
               </div>
             </div>
 

@@ -90,7 +90,8 @@ export function getEffectiveCartItemPrice(
   item: CartItem,
   allItems?: CartItem[],
   accountQualifyingPoints: number = 0,
-  globalCartPointsConfig?: GlobalCartPointsSettings
+  globalCartPointsConfig?: GlobalCartPointsSettings,
+  ignorePointsDiscount: boolean = false
 ): {
   unitPrice: number;
   baseUnitPrice: number;
@@ -146,10 +147,10 @@ export function getEffectiveCartItemPrice(
     volumeDiscountPercentage: item.volumeDiscountPercentage,
     pointsKickInQty: item.pointsKickInQty,
     pointsPerUnit: item.pointsPerUnit,
-    pointsThreshold: item.pointsThreshold,
-    pointsDiscountPercentage: item.pointsDiscountPercentage,
-    accumulatedQualifyingPoints: totalAccumulatedPoints,
-    globalCartPointsConfig,
+    pointsThreshold: ignorePointsDiscount ? 0 : item.pointsThreshold,
+    pointsDiscountPercentage: ignorePointsDiscount ? 0 : item.pointsDiscountPercentage,
+    accumulatedQualifyingPoints: ignorePointsDiscount ? 0 : totalAccumulatedPoints,
+    globalCartPointsConfig: ignorePointsDiscount ? undefined : globalCartPointsConfig,
   });
 
   const volUnit = item.volumeUnit || item.capacityUnit || "Liters";
@@ -198,6 +199,7 @@ interface CartContextType {
   clearCart: () => void;
   totalItems: number;
   subtotal: number;
+  subtotalWithoutPoints: number;
   totalCartPoints: number;
   accountQualifyingPoints: number;
   globalCartPointsConfig: GlobalCartPointsSettings;
@@ -549,13 +551,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       quantity: number = 1
     ) => {
       setCart((prevCart) => {
-        const existingItem = prevCart.find(
-          (item) => item.id === product.id && (product.variationId ? item.variationId === product.variationId : item.variant === product.variant)
+        const getVarKey = (p: { variationId?: string; variant?: string }) =>
+          (p.variationId || p.variant || "default").trim().toLowerCase();
+        const targetKey = getVarKey(product);
+
+        const existingIndex = prevCart.findIndex(
+          (item) => item.id === product.id && getVarKey(item) === targetKey
         );
 
-        if (existingItem) {
-          return prevCart.map((item) =>
-            item.id === product.id && (product.variationId ? item.variationId === product.variationId : item.variant === product.variant)
+        if (existingIndex >= 0) {
+          return prevCart.map((item, idx) =>
+            idx === existingIndex
               ? { ...item, quantity: item.quantity + quantity }
               : item
           );
@@ -618,7 +624,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [user?.uid]);
 
   // Memoized calculations
-  const { totalItems, subtotal, totalCartPoints } = useMemo(() => {
+  const { totalItems, subtotal, subtotalWithoutPoints, totalCartPoints } = useMemo(() => {
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = cart.reduce((sum, item) => {
       const { unitPrice } = getEffectiveCartItemPrice(
@@ -629,13 +635,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       return sum + unitPrice * item.quantity;
     }, 0);
+    const subtotalWithoutPoints = cart.reduce((sum, item) => {
+      const { unitPrice } = getEffectiveCartItemPrice(
+        item,
+        cart,
+        0,
+        undefined,
+        true
+      );
+      return sum + unitPrice * item.quantity;
+    }, 0);
     const totalCartPoints = Math.round(
       cart.reduce(
         (sum, item) => sum + calculateItemEarnedPoints(item.quantity, item.pointsPerUnit, item.pointsKickInQty),
         0
       ) * 100
     ) / 100;
-    return { totalItems, subtotal, totalCartPoints };
+    return { totalItems, subtotal, subtotalWithoutPoints, totalCartPoints };
   }, [cart, accountQualifyingPoints, globalCartPointsConfig]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
@@ -651,6 +667,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         clearCart,
         totalItems,
         subtotal,
+        subtotalWithoutPoints,
         totalCartPoints,
         accountQualifyingPoints,
         globalCartPointsConfig,

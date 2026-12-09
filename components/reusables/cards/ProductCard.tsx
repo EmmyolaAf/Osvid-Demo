@@ -175,11 +175,6 @@ export default function ProductCard({
     e.preventDefault();
     e.stopPropagation();
 
-    if (isInCart) {
-      toast.info("This item is already in your cart");
-      return;
-    }
-
     setIsAddingToCart(true);
     try {
       const cartItem: Omit<CartItem, "cartItemId" | "quantity"> = {
