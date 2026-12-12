@@ -1,7 +1,7 @@
 {
   "hosting": {
     "site": "osvid",
-    "public": "out",
+    "public": "public",
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -37,6 +37,15 @@
         ]
       },
       {
+        "source": "/api/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store, no-cache, must-revalidate, max-age=0"
+          }
+        ]
+      },
+      {
         "source": "images/**",
         "headers": [
           {
@@ -48,20 +57,11 @@
     ],
     "rewrites": [
       {
-        "source": "/services/**",
-        "destination": "/services/view/index.html"
-      },
-      {
-        "source": "/blog/**",
-        "destination": "/blog/view/index.html"
-      },
-      {
-        "source": "/shop/**",
-        "destination": "/shop/view/index.html"
-      },
-      {
         "source": "**",
-        "destination": "/index.html"
+        "run": {
+          "serviceId": "osvid-web",
+          "region": "europe-west1"
+        }
       }
     ]
   },

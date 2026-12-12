@@ -11,12 +11,17 @@ import {
 import {
   canonicalizeCartItems,
   CommerceValidationError,
+  readGlobalCartPointsConfig,
   ReservationInvariantError,
   validateCustomerEmail,
   validateCustomerName,
   validateCustomerPhone,
   validateDeliveryDetails,
 } from "@/lib/server/pricing";
+import {
+  calculateEffectiveVariantPrice,
+  calculateItemEarnedPoints,
+} from "@/lib/pricing/variant-pricing-engine";
 import {
   AuthoritativeQuoteItem,
   CheckoutSession,
@@ -287,22 +292,38 @@ export async function createCheckoutSession(
       productDocs.push({ ref: pRef, data: pData, item });
     }
 
-    // Compute cross-product commercial points earned in cart
+    // Compute cumulative volume and cross-product commercial points earned in cart
+    const productVolumeMap = new Map<string, number>();
     let totalCartPoints = 0;
     for (const p of productDocs) {
+      let itemCapacity = 0;
       let variation: any = undefined;
       if (p.item.variationId && Array.isArray(p.data.variations)) {
         variation = p.data.variations.find((varItem: any) => varItem.id === p.item.variationId);
+        if (variation?.capacity) itemCapacity = Number(variation.capacity);
+      } else {
+        itemCapacity = 1;
       }
+      const currentVol = productVolumeMap.get(p.item.productId) || 0;
+      productVolumeMap.set(p.item.productId, currentVol + p.item.quantity * itemCapacity);
+
+      const kickInQty =
+        variation?.pointsKickInQty !== undefined && variation.pointsKickInQty !== null
+          ? Number(variation.pointsKickInQty)
+          : p.data.pointsKickInQty !== undefined && p.data.pointsKickInQty !== null
+          ? Number(p.data.pointsKickInQty)
+          : 0;
       const ptsPerUnit =
         variation?.pointsPerUnit !== undefined && variation.pointsPerUnit !== null
           ? Number(variation.pointsPerUnit)
           : p.data.pointsPerUnit !== undefined && p.data.pointsPerUnit !== null
           ? Number(p.data.pointsPerUnit)
           : 0;
-      totalCartPoints += ptsPerUnit * p.item.quantity;
+      totalCartPoints += calculateItemEarnedPoints(p.item.quantity, ptsPerUnit, kickInQty);
     }
     totalCartPoints = Math.round(totalCartPoints * 100) / 100;
+
+    const globalCartPointsConfig = await readGlobalCartPointsConfig(transaction);
 
     // Fetch customer's account qualifying points if authenticated
     let accountPoints = 0;
@@ -319,6 +340,9 @@ export async function createCheckoutSession(
     }
     const totalAccumulatedPoints = Math.round((totalCartPoints + accountPoints) * 100) / 100;
 
+    let anyGlobalCartDiscountApplied = false;
+    const appliedItemThresholds: number[] = [];
+
     for (const p of productDocs) {
       const { data: pData, item } = p;
       let sku = pData.sku || "";
@@ -334,9 +358,6 @@ export async function createCheckoutSession(
           if (variation.sku) sku = variation.sku;
           if (variation.imageUrl) imageUrl = variation.imageUrl;
           variationAttributes = variation.attributes;
-          if (variation.salePrice !== undefined && Number(variation.salePrice) > 0 && Number(variation.salePrice) < basePrice) {
-            pData.discountPrice = Number(variation.salePrice);
-          }
         }
       }
       if (isNaN(basePrice) || basePrice < 0) {
@@ -346,65 +367,38 @@ export async function createCheckoutSession(
         );
       }
 
-      const hasDiscount =
-        pData.discountPrice !== undefined &&
-        Number(pData.discountPrice) > 0 &&
-        Number(pData.discountPrice) < basePrice;
+      const cumVolume = productVolumeMap.get(item.productId) || 0;
+      const pricingEngineResult = calculateEffectiveVariantPrice({
+        baseProductPrice: Number(pData.price) || 0,
+        variant: variation || {
+          priceOverride: pData.price,
+          regularPrice: pData.price,
+          salePrice: pData.discountPrice,
+          pricingTiers: pData.pricingTiers,
+        },
+        quantity: item.quantity,
+        cumulativeProductVolume: cumVolume,
+        volumeDiscountThreshold: Number(pData.volumeDiscountThreshold) || 0,
+        volumeDiscountPercentage: Number(pData.volumeDiscountPercentage) || 0,
+        pointsKickInQty: Number(pData.pointsKickInQty) || 0,
+        pointsPerUnit: Number(pData.pointsPerUnit) || 0,
+        pointsThreshold: Number(pData.pointsThreshold) || 0,
+        pointsDiscountPercentage: Number(pData.pointsDiscountPercentage) || 0,
+        accumulatedQualifyingPoints: totalAccumulatedPoints,
+        globalCartPointsConfig,
+      });
 
-      let unitPrice = hasDiscount ? Number(pData.discountPrice) : basePrice;
-
-      // Authoritative quantity tier evaluation
-      if (Array.isArray(pData.pricingTiers) && pData.pricingTiers.length > 0) {
-        const sorted = [...pData.pricingTiers].sort((a, b) => a.minQuantity - b.minQuantity);
-        for (const t of sorted) {
-          if (item.quantity >= t.minQuantity && (!t.maxQuantity || item.quantity <= t.maxQuantity)) {
-            if (t.discountPercentage && Number(t.discountPercentage) > 0) {
-              const pct = Math.min(100, Math.max(0, Number(t.discountPercentage)));
-              unitPrice = Math.round((hasDiscount ? Number(pData.discountPrice) : basePrice) * (1 - pct / 100));
-            } else if (t.unitPrice && Number(t.unitPrice) > 0) {
-              unitPrice = Number(t.unitPrice);
-            }
-          }
-        }
-      }
-
-      // Authoritative commercial points and automatic discount evaluation
-      const effectivePtsPerUnit =
-        variation?.pointsPerUnit !== undefined && variation.pointsPerUnit !== null
-          ? Number(variation.pointsPerUnit)
-          : pData.pointsPerUnit !== undefined && pData.pointsPerUnit !== null
-          ? Number(pData.pointsPerUnit)
-          : 0;
-
-      const pointsEarned = Math.round(effectivePtsPerUnit * item.quantity * 100) / 100;
-
-      const effectiveThreshold =
-        variation?.pointsThreshold !== undefined && variation.pointsThreshold !== null
-          ? Number(variation.pointsThreshold)
-          : pData.pointsThreshold !== undefined && pData.pointsThreshold !== null
-          ? Number(pData.pointsThreshold)
-          : 0;
-
-      const effectiveDiscountPct =
-        variation?.pointsDiscountPercentage !== undefined && variation.pointsDiscountPercentage !== null
-          ? Number(variation.pointsDiscountPercentage)
-          : pData.pointsDiscountPercentage !== undefined && pData.pointsDiscountPercentage !== null
-          ? Number(pData.pointsDiscountPercentage)
-          : 0;
-
-      let isPointsDiscountApplied = false;
-      if (
-        effectiveThreshold > 0 &&
-        totalAccumulatedPoints >= effectiveThreshold &&
-        effectiveDiscountPct > 0
+      if (pricingEngineResult.isGlobalCartDiscountApplied) {
+        anyGlobalCartDiscountApplied = true;
+      } else if (
+        pricingEngineResult.isPointsDiscountApplied &&
+        pricingEngineResult.qualifyingPointsThreshold
       ) {
-        isPointsDiscountApplied = true;
-        const pct = Math.min(100, Math.max(0, effectiveDiscountPct));
-        const pointsDiscountPrice = Math.round(basePrice * (1 - pct / 100));
-        unitPrice = Math.min(unitPrice, pointsDiscountPrice);
+        appliedItemThresholds.push(pricingEngineResult.qualifyingPointsThreshold);
       }
 
-      const lineTotal = unitPrice * item.quantity;
+      const unitPrice = pricingEngineResult.unitPrice;
+      const lineTotal = pricingEngineResult.lineTotal;
 
       // Available stock invariant check
       const stock = Number(pData.stockQuantity || 0);
@@ -418,24 +412,35 @@ export async function createCheckoutSession(
         );
       }
 
+      const variantLabel = variation
+        ? Object.values(variation.attributes || {}).join(", ") || variation.sku || "Variation"
+        : undefined;
+
       pricedItems.push({
         productId: item.productId,
-        name: pData.name || "Product",
+        name: variantLabel ? `${pData.name || "Product"} (${variantLabel})` : pData.name || "Product",
         sku,
-        unit: pData.unit || "unit",
+        unit: variation?.capacityUnit || pData.unit || "unit",
         imageUrl,
         quantity: item.quantity,
         unitPrice,
         lineTotal,
         variationId: item.variationId,
         variationAttributes,
-        pointsPerUnit: effectivePtsPerUnit,
-        pointsEarned,
-        pointsThreshold: effectiveThreshold > 0 ? effectiveThreshold : undefined,
-        pointsDiscountPercentage: isPointsDiscountApplied ? effectiveDiscountPct : undefined,
-        isPointsDiscountApplied,
+        pointsPerUnit: pricingEngineResult.pointsPerUnit,
+        pointsEarned: pricingEngineResult.pointsEarned,
+        pointsThreshold: pricingEngineResult.qualifyingPointsThreshold,
+        pointsDiscountPercentage: pricingEngineResult.appliedPointsDiscountPercentage,
+        isPointsDiscountApplied: pricingEngineResult.isPointsDiscountApplied,
       });
     }
+
+    const pointsRedeemed =
+      anyGlobalCartDiscountApplied && globalCartPointsConfig
+        ? Math.min(totalAccumulatedPoints, Number(globalCartPointsConfig.pointsThreshold) || 0)
+        : appliedItemThresholds.length > 0
+        ? Math.min(totalAccumulatedPoints, Math.max(...appliedItemThresholds))
+        : 0;
 
     // Authoritative subtotal
     const subtotal = pricedItems.reduce((acc, it) => acc + it.lineTotal, 0);
@@ -563,6 +568,7 @@ export async function createCheckoutSession(
       totalCartPoints,
       customerQualifyingPoints: accountPoints,
       totalAccumulatedPoints,
+      pointsRedeemed,
       couponId: couponDocRef ? couponDocRef.id : undefined,
       couponCode: couponDocData ? couponDocData.code : undefined,
       paymentInitializationStatus: "uninitialized",

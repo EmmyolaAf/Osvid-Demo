@@ -1,23 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { isSmtpConfigured, sendMail } from "@/lib/server/mailer";
 import { requireAdminOrSuperAdmin, authErrorResponse, AuthError } from "@/lib/server/auth";
 import { adminDb } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
-
-function getResendInstance(): { resend: Resend; fromEmail: string } {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail = process.env.FROM_EMAIL?.trim() || "orders@osvid.com.ng";
-
-  if (!apiKey) {
-    throw new AuthError("Resend API key is not configured.", 503);
-  }
-
-  return {
-    resend: new Resend(apiKey),
-    fromEmail,
-  };
-}
 
 function wrapInOsvidBrandedTemplate(title: string, bodyContent: string): string {
   return `
@@ -60,7 +46,12 @@ function wrapInOsvidBrandedTemplate(title: string, bodyContent: string): string 
 export async function POST(req: NextRequest) {
   try {
     const caller = await requireAdminOrSuperAdmin(req);
-    const { resend, fromEmail } = getResendInstance();
+    if (!isSmtpConfigured()) {
+      throw new AuthError(
+        "Inbuilt SMTP email service is not configured yet. Add SMTP_HOST, SMTP_USER, and SMTP_PASS on the server.",
+        503
+      );
+    }
 
     const payload = await req.json().catch(() => null);
     if (!payload || typeof payload !== "object") {
@@ -153,8 +144,7 @@ export async function POST(req: NextRequest) {
 
       const finalHtml = wrapInOsvidBrandedTemplate(subject, quoteHtmlContent);
 
-      const sendResult = await resend.emails.send({
-        from: `OSVID LTD <${fromEmail}>`,
+      const sendResult = await sendMail({
         to: [to],
         subject,
         html: finalHtml,
@@ -189,8 +179,7 @@ export async function POST(req: NextRequest) {
       const bodyHtml = contentHtml || "<p>Thank you for choosing OSVID Chemicals.</p>";
       const finalHtml = wrapInOsvidBrandedTemplate(subject, bodyHtml);
 
-      const sendResult = await resend.emails.send({
-        from: `OSVID LTD <${fromEmail}>`,
+      const sendResult = await sendMail({
         to: [to],
         subject,
         html: finalHtml,
@@ -250,15 +239,12 @@ export async function POST(req: NextRequest) {
       const uniqueRecipients = Array.from(new Set(recipientEmails.map((e) => e.trim().toLowerCase())));
       const finalHtml = wrapInOsvidBrandedTemplate(subject, contentHtml);
 
-      // Resend supports batching or individual loop
       let successCount = 0;
       let failCount = 0;
 
-      // Send in batches of 50
       for (const recipient of uniqueRecipients) {
         try {
-          await resend.emails.send({
-            from: `OSVID LTD <${fromEmail}>`,
+          await sendMail({
             to: [recipient],
             subject,
             html: finalHtml,

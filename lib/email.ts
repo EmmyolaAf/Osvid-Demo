@@ -1,24 +1,19 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { isSmtpConfigured, sendMail } from "@/lib/server/mailer";
 
 export async function POST(req: Request) {
   try {
-    const apiKey = process.env.RESEND_API_KEY?.trim();
-    const fromEmail = process.env.FROM_EMAIL?.trim();
-
-    if (!apiKey || !fromEmail) {
+    if (!isSmtpConfigured()) {
       return NextResponse.json(
-        { success: false, error: "Transactional email service is unconfigured." },
+        { success: false, error: "Inbuilt SMTP email service is unconfigured." },
         { status: 503 }
       );
     }
 
-    const resend = new Resend(apiKey);
     const body = await req.json();
     const { to, subject, html } = body;
 
-    const response = await resend.emails.send({
-      from: `Osvid Chemicals Ltd. <${fromEmail}>`,
+    const response = await sendMail({
       to,
       subject,
       html,

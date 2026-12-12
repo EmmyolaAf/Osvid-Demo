@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.NEXT_PUBLIC_BASE_URL ||
-    "https://osvidcompany.com"
+    "https://osvid.web.app"
   ),
   title: companyData.openGraph.title,
   description: companyData.description,

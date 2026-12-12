@@ -26,10 +26,10 @@ export function CartPage() {
     globalCartPointsConfig?.enabled && globalCartPointsConfig.pointsThreshold > 0
       ? globalCartPointsConfig.pointsThreshold
       : cart.reduce((minT, it) => {
-          const t = Number(it.pointsThreshold) || 0;
-          if (t <= 0) return minT;
-          return minT === 0 ? t : Math.min(minT, t);
-        }, 0);
+        const t = Number(it.pointsThreshold) || 0;
+        if (t <= 0) return minT;
+        return minT === 0 ? t : Math.min(minT, t);
+      }, 0);
   const targetDiscountPct =
     globalCartPointsConfig?.enabled && globalCartPointsConfig.pointsThreshold > 0
       ? globalCartPointsConfig.discountPercentage
@@ -96,9 +96,8 @@ export function CartPage() {
                   {targetThreshold > 0 && (
                     <div className="w-full h-2 bg-amber-200/80 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-300 ${
-                          pointsRemaining === 0 ? "bg-emerald-600" : "bg-orange-600"
-                        }`}
+                        className={`h-full transition-all duration-300 ${pointsRemaining === 0 ? "bg-emerald-600" : "bg-orange-600"
+                          }`}
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>

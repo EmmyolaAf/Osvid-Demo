@@ -10,7 +10,34 @@ import {
   CheckoutQuoteResponse,
 } from "@/types/commerce";
 import { DiscountCode } from "@/types/auth";
-import { calculateEffectiveVariantPrice } from "@/lib/pricing/variant-pricing-engine";
+import {
+  calculateEffectiveVariantPrice,
+  calculateItemEarnedPoints,
+} from "@/lib/pricing/variant-pricing-engine";
+
+export interface GlobalCartPointsConfig {
+  enabled: boolean;
+  pointsThreshold: number;
+  discountPercentage: number;
+}
+
+export async function readGlobalCartPointsConfig(
+  transaction?: Transaction
+): Promise<GlobalCartPointsConfig | undefined> {
+  try {
+    const ref = adminDb.collection("discount_settings").doc("global_cart_points");
+    const snap = transaction ? await transaction.get(ref) : await ref.get();
+    if (!snap.exists) return undefined;
+    const d = snap.data() || {};
+    return {
+      enabled: Boolean(d.enabled),
+      pointsThreshold: Number(d.pointsThreshold) || 0,
+      discountPercentage: Number(d.discountPercentage) || 0,
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 export class CommerceValidationError extends Error {
   statusCode: number;
@@ -319,15 +346,23 @@ export async function calculateAuthoritativeQuote(params: {
     const currentVol = productVolumeMap.get(item.productId) || 0;
     productVolumeMap.set(item.productId, currentVol + item.quantity * itemCapacity);
 
+    const kickInQty =
+      variation?.pointsKickInQty !== undefined && variation.pointsKickInQty !== null
+        ? Number(variation.pointsKickInQty)
+        : data.pointsKickInQty !== undefined && data.pointsKickInQty !== null
+        ? Number(data.pointsKickInQty)
+        : 0;
     const ptsPerUnit =
       variation?.pointsPerUnit !== undefined && variation.pointsPerUnit !== null
         ? Number(variation.pointsPerUnit)
         : data.pointsPerUnit !== undefined && data.pointsPerUnit !== null
         ? Number(data.pointsPerUnit)
         : 0;
-    totalCartPoints += ptsPerUnit * item.quantity;
+    totalCartPoints += calculateItemEarnedPoints(item.quantity, ptsPerUnit, kickInQty);
   }
   totalCartPoints = Math.round(totalCartPoints * 100) / 100;
+
+  const globalCartPointsConfig = await readGlobalCartPointsConfig(params.transaction);
 
   // Resolve customer's accumulated qualifying points from user account if authenticated
   let accountPoints = Number(params.customerQualifyingPoints) || 0;
@@ -376,10 +411,12 @@ export async function calculateAuthoritativeQuote(params: {
       cumulativeProductVolume: cumVolume,
       volumeDiscountThreshold: Number(data.volumeDiscountThreshold) || 0,
       volumeDiscountPercentage: Number(data.volumeDiscountPercentage) || 0,
+      pointsKickInQty: Number(data.pointsKickInQty) || 0,
       pointsPerUnit: Number(data.pointsPerUnit) || 0,
       pointsThreshold: Number(data.pointsThreshold) || 0,
       pointsDiscountPercentage: Number(data.pointsDiscountPercentage) || 0,
       accumulatedQualifyingPoints: totalAccumulatedPoints,
+      globalCartPointsConfig,
     });
 
     const unitPrice = pricingEngineResult.unitPrice;

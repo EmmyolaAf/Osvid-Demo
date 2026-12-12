@@ -29,7 +29,8 @@ import {
   getServerBlogPosts,
 } from "@/lib/server/storefront";
 import { NextRequest } from "next/server";
-import { POST as emailRoutePost, getResendClient } from "@/app/api/email/route";
+import { POST as emailRoutePost } from "@/app/api/email/route";
+import { getSmtpConfig, isSmtpConfigured } from "@/lib/server/mailer";
 import { POST as libEmailPost } from "@/lib/email";
 import { PRIMARY_SUPER_ADMIN_EMAIL } from "@/lib/server/auth";
 
@@ -847,40 +848,32 @@ describe("OSVID Packet 5 - Production Runtime, Media, CI & Observability", () =>
   // ==========================================================================
   describe("Transactional Email Route & Runtime Deferred Initialization", () => {
     it("importing email route and helper does not throw when RESEND_API_KEY is unset", () => {
-      delete process.env.RESEND_API_KEY;
-      delete process.env.FROM_EMAIL;
+      delete process.env.SMTP_HOST;
+      delete process.env.SMTP_USER;
+      delete process.env.SMTP_PASS;
       assert.equal(typeof emailRoutePost, "function");
       assert.equal(typeof libEmailPost, "function");
-      assert.equal(typeof getResendClient, "function");
+      assert.equal(typeof getSmtpConfig, "function");
     });
 
-    it("getResendClient fails closed with 503 when RESEND_API_KEY or FROM_EMAIL is missing", () => {
-      delete process.env.RESEND_API_KEY;
-      delete process.env.FROM_EMAIL;
-      assert.throws(
-        () => getResendClient(),
-        (err: any) => err.status === 503
-      );
+    it("getSmtpConfig returns null when SMTP_HOST, SMTP_USER, or SMTP_PASS is missing", () => {
+      delete process.env.SMTP_HOST;
+      delete process.env.SMTP_USER;
+      delete process.env.SMTP_PASS;
+      assert.equal(getSmtpConfig(), null);
+      assert.equal(isSmtpConfigured(), false);
 
-      process.env.RESEND_API_KEY = "re_test_key";
-      delete process.env.FROM_EMAIL;
-      assert.throws(
-        () => getResendClient(),
-        (err: any) => err.status === 503
-      );
+      process.env.SMTP_HOST = "mail.privateemail.com";
+      process.env.SMTP_USER = "orders@osvid.com";
+      delete process.env.SMTP_PASS;
+      assert.equal(getSmtpConfig(), null);
 
-      delete process.env.RESEND_API_KEY;
+      process.env.SMTP_PASS = "test_smtp_password";
       process.env.FROM_EMAIL = "noreply@osvid.com";
-      assert.throws(
-        () => getResendClient(),
-        (err: any) => err.status === 503
-      );
-
-      process.env.RESEND_API_KEY = "re_test_key";
-      process.env.FROM_EMAIL = "noreply@osvid.com";
-      const client = getResendClient();
-      assert.ok(client.resend);
-      assert.equal(client.fromEmail, "noreply@osvid.com");
+      const cfg = getSmtpConfig();
+      assert.ok(cfg);
+      assert.equal(cfg.host, "mail.privateemail.com");
+      assert.equal(cfg.fromEmail, "noreply@osvid.com");
     });
 
     it("POST /api/email rejects unauthenticated requests with 401", async () => {

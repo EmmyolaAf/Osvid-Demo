@@ -1,6 +1,6 @@
 import crypto from "crypto";
-import { Resend } from "resend";
 import { adminDb } from "@/lib/firebase/admin";
+import { isSmtpConfigured, sendMail } from "@/lib/server/mailer";
 import {
   FieldValue,
   type Transaction,
@@ -27,9 +27,7 @@ import {
 import { Order, OrderStatus, DiscountCode } from "@/types/auth";
 import { generateOrderConfirmationEmail } from "@/lib/email-templates";
 
-const resend = process.env.RESEND_API_KEY
-  ? new Resend(process.env.RESEND_API_KEY)
-  : null;
+// Inbuilt SMTP mailer is resolved dynamically via @/lib/server/mailer
 
 export interface FinalizePaymentResult {
   success: boolean;
@@ -84,7 +82,7 @@ export async function ensureReceiptEmailForFinalizedPayment(
   },
   paystackRawData?: any
 ): Promise<boolean> {
-  if (!resend || !process.env.FROM_EMAIL) {
+  if (!isSmtpConfigured()) {
     return false;
   }
 
@@ -118,15 +116,14 @@ export async function ensureReceiptEmailForFinalizedPayment(
       paymentData: paystackRawData,
     });
 
-    const emailResponse = await resend.emails.send({
-      from: `OSVID LTD <${process.env.FROM_EMAIL}>`,
+    const emailResponse = await sendMail({
       to: customerEmail,
       bcc: process.env.BCC_EMAIL ? [process.env.BCC_EMAIL] : "osvidbusinesses@gmail.com",
       subject: `Order Confirmation - #${orderData.orderId}`,
       html: emailHtml,
     });
 
-    const emailSent = Boolean(emailResponse?.data);
+    const emailSent = Boolean(emailResponse?.messageId);
     if (emailSent) {
       await paymentTxRef.update({
         receiptEmailStatus: "sent" as ReceiptEmailStatus,
@@ -521,11 +518,13 @@ export async function finalizeSuccessfulPayment(
 
       // Read customer profile if authenticated (Packet 4D Requirement 1: fix inverted check)
       let userDocRef: DocumentReference<DocumentData> | null = null;
+      let currentAccountPoints = 0;
       if (currentSession.authenticatedUserId) {
         const candidateUserRef = adminDb.collection("users").doc(currentSession.authenticatedUserId);
         const uSnap = await transaction.get(candidateUserRef);
         if (uSnap.exists) {
           userDocRef = candidateUserRef;
+          currentAccountPoints = Number(uSnap.data()?.accumulatedQualifyingPoints) || 0;
         } else {
           userDocRef = null;
         }
@@ -834,11 +833,17 @@ export async function finalizeSuccessfulPayment(
       transaction.set(orderDocRef, newOrder);
 
       // Customer metrics: update strictly for authenticated accounts
+      // Save leftover points and deduct any points redeemed for this order's discount
       if (userDocRef) {
+        const pointsRedeemed = Number(currentSession.pointsRedeemed) || 0;
+        const nextAccountPoints = Math.max(
+          0,
+          Math.round((currentAccountPoints + orderTotalPoints - pointsRedeemed) * 100) / 100
+        );
         transaction.update(userDocRef, {
           totalOrders: FieldValue.increment(1),
           totalSpent: FieldValue.increment(currentSession.totalAmount),
-          accumulatedQualifyingPoints: FieldValue.increment(orderTotalPoints),
+          accumulatedQualifyingPoints: nextAccountPoints,
           lastOrderDate: nowIso,
         });
       }

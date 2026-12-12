@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { submitPublicQuoteRequest } from "@/lib/firebase/crm";
+import { isSmtpConfigured, sendMail } from "@/lib/server/mailer";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,36 @@ export async function POST(req: NextRequest) {
         { success: false, error: result.error || "Failed to submit quotation request." },
         { status: 500 }
       );
+    }
+
+    // Send automatic admin alert if inbuilt SMTP is configured
+    if (isSmtpConfigured()) {
+      const adminAlertEmail =
+        process.env.BCC_EMAIL?.trim() ||
+        process.env.FROM_EMAIL?.trim() ||
+        process.env.SMTP_USER?.trim();
+      if (adminAlertEmail) {
+        try {
+          await sendMail({
+            to: adminAlertEmail,
+            replyTo: email.trim().toLowerCase(),
+            subject: `New Quote Request ${result.quoteNumber} from ${customerName.trim()}`,
+            html: `
+              <h2>New Quote Request: ${result.quoteNumber}</h2>
+              <p><strong>Customer:</strong> ${customerName.trim()}</p>
+              <p><strong>Email:</strong> ${email.trim().toLowerCase()}</p>
+              ${phone ? `<p><strong>Phone:</strong> ${phone.trim()}</p>` : ""}
+              ${companyName ? `<p><strong>Company:</strong> ${companyName.trim()}</p>` : ""}
+              ${deliveryLocation ? `<p><strong>Location:</strong> ${deliveryLocation.trim()}</p>` : ""}
+              <p><strong>Items Requested:</strong> ${items.length}</p>
+              ${additionalNotes ? `<p><strong>Notes:</strong> ${additionalNotes.trim()}</p>` : ""}
+              <p>Log into your Admin Dashboard &rarr; CRM &rarr; Quotes to reply.</p>
+            `,
+          });
+        } catch (emailErr) {
+          console.warn("Quote admin alert email skipped:", emailErr);
+        }
+      }
     }
 
     return NextResponse.json({

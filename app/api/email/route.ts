@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
+import { isSmtpConfigured, sendMail } from "@/lib/server/mailer";
 import {
   requireAdminOrSuperAdmin,
   authErrorResponse,
@@ -13,23 +13,6 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 320;
 const MAX_SUBJECT_LENGTH = 300;
 const MAX_HTML_LENGTH = 200000;
-
-export function getResendClient(): { resend: Resend; fromEmail: string } {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail = process.env.FROM_EMAIL?.trim();
-
-  if (!apiKey || !fromEmail) {
-    throw new AuthError(
-      "Transactional email service is currently unavailable.",
-      503
-    );
-  }
-
-  return {
-    resend: new Resend(apiKey),
-    fromEmail,
-  };
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -94,31 +77,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Runtime Resend client & sender resolution (fails closed with 503 if unconfigured)
-    const { resend, fromEmail } = getResendClient();
+    // 4. Verify inbuilt SMTP mailer is configured
+    if (!isSmtpConfigured()) {
+      return NextResponse.json(
+        { error: "Inbuilt SMTP email service is not configured yet." },
+        { status: 503 }
+      );
+    }
 
-    // 5. Send email via Resend
-    const response = await resend.emails.send({
-      from: `OSVID LTD <${fromEmail}>`,
+    // 5. Send email via inbuilt SMTP mailer
+    const response = await sendMail({
       to: cleanTo,
       subject: cleanSubject,
       html,
     });
 
-    if (response.error) {
-      console.error(
-        "[EMAIL_PROVIDER_ERROR] Resend send error:",
-        response.error.message || response.error
-      );
-      return NextResponse.json(
-        { error: "Failed to send email via delivery provider." },
-        { status: 502 }
-      );
-    }
-
     return NextResponse.json({
       success: true,
-      id: response.data?.id,
+      id: response.messageId,
     });
   } catch (error: any) {
     if (error instanceof AuthError || error?.name === "AuthError") {

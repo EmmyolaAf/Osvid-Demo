@@ -63,6 +63,7 @@ export interface CheckoutQuoteResponse {
   totalCartPoints?: number;
   customerQualifyingPoints?: number;
   totalAccumulatedPoints?: number;
+  pointsRedeemed?: number;
   coupon?: {
     code: string;
     discountType: "percentage" | "fixed";
@@ -112,6 +113,7 @@ export interface CheckoutSession {
   totalCartPoints?: number;
   customerQualifyingPoints?: number;
   totalAccumulatedPoints?: number;
+  pointsRedeemed?: number;
   paystackReference?: string;
   paystackAccessCode?: string;
   paymentInitializationStatus?: PaymentInitializationStatus;

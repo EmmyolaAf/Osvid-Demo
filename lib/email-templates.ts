@@ -27,7 +27,7 @@ export const generateOrderConfirmationEmail = (
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
       <!-- Header -->
       <div style="text-align: center; margin-bottom: 20px;">
-        <img src="https://osvidcompany.vercel.app/_next/image?url=%2Fimages%2Flogo.webp&w=256&q=75" alt="Company Logo" style="max-width: 150px;" />
+        <img src="${process.env.NEXT_PUBLIC_BASE_URL || "https://osvid.web.app"}/images/logo.webp" alt="Company Logo" style="max-width: 150px;" />
       </div>
 
       <!-- Greeting -->

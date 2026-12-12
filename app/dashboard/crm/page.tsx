@@ -108,7 +108,11 @@ export default function AdminCrmPage() {
   const [broadcastSubject, setBroadcastSubject] = useState("");
   const [broadcastContent, setBroadcastContent] = useState("");
   const [broadcastCtaText, setBroadcastCtaText] = useState("Shop Industrial Chemicals");
-  const [broadcastCtaUrl, setBroadcastCtaUrl] = useState("https://osvid.com.ng/shop");
+  const siteBaseUrl =
+    (typeof window !== "undefined" ? window.location.origin : "") ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "https://osvid.web.app";
+  const [broadcastCtaUrl, setBroadcastCtaUrl] = useState(`${siteBaseUrl}/shop`);
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
   // State: Direct Email
@@ -609,7 +613,7 @@ export default function AdminCrmPage() {
 <p>Contact our commercial sales desk today to lock in your volume allocation before allocations fill up.</p>`
       );
       setBroadcastCtaText("View Available Inventory");
-      setBroadcastCtaUrl("https://osvid.com.ng/shop");
+      setBroadcastCtaUrl(`${siteBaseUrl}/shop`);
     } else if (type === "discount") {
       setBroadcastSubject("Wholesale Bulletin: Exclusive Volume Discounts on Bulk Industrial Orders");
       setBroadcastContent(
@@ -619,7 +623,7 @@ export default function AdminCrmPage() {
 <p>Submit an RFQ or contact your designated account representative for a custom quotation.</p>`
       );
       setBroadcastCtaText("Request Wholesale RFQ");
-      setBroadcastCtaUrl("https://osvid.com.ng/contact");
+      setBroadcastCtaUrl(`${siteBaseUrl}/contact`);
     } else if (type === "notice") {
       setBroadcastSubject("Operational Notice: Warehouse Delivery Schedule & Holiday Support");
       setBroadcastContent(
@@ -629,7 +633,7 @@ export default function AdminCrmPage() {
 <p>Thank you for choosing OSVID as your formulation partner.</p>`
       );
       setBroadcastCtaText("Contact Support Desk");
-      setBroadcastCtaUrl("https://osvid.com.ng/contact");
+      setBroadcastCtaUrl(`${siteBaseUrl}/contact`);
     }
   };
 
