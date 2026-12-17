@@ -81,11 +81,8 @@ export default function ProductCard({
 
   const mainImage = product.imageUrl || product.image || "/images/placeholder.webp";
   const isVariableProduct =
-    product.productType === "variable" &&
-    ((Array.isArray(product.variations) && product.variations.length > 0) ||
-      (Array.isArray((product as any).attributes) &&
-        (product as any).attributes.length > 0 &&
-        (product as any).attributes.some((a: any) => Array.isArray(a.values) && a.values.length > 0)));
+    product.productType === "variable" ||
+    (Array.isArray(product.variations) && product.variations.length > 0);
 
   const anyVariationHasPoints =
     Array.isArray(product.variations) &&
@@ -865,8 +862,11 @@ export default function ProductCard({
                 }}
                 className="w-full min-h-[38px] sm:min-h-[40px] h-auto py-2.5 px-3 rounded-xl text-xs font-bold bg-osvid-orange hover:bg-orange-600 text-white shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 text-center whitespace-normal break-words leading-tight cursor-pointer transition-colors"
               >
-                <Layers className="h-3.5 w-3.5 text-white shrink-0" />
-                <span>Select Option</span>
+                <span className="inline-flex items-center gap-1 shrink-0">
+                  <ShoppingCart className="h-3.5 w-3.5 text-white" />
+                  <Layers className="h-3 w-3 text-white/90" />
+                </span>
+                <span>Select Options</span>
               </Button>
             ) : (
               <Button

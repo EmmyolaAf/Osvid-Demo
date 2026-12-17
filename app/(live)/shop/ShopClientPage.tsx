@@ -45,6 +45,19 @@ interface ProductItem {
   pricingTierId?: string;
   pricingTierName?: string;
   pricingTiers?: any[];
+  shortDescription?: string;
+  description?: string;
+  productType?: "simple" | "variable" | "grouped";
+  variations?: any[];
+  attributes?: any[];
+  pointsKickInQty?: number;
+  pointsPerUnit?: number;
+  pointsThreshold?: number;
+  pointsDiscountPercentage?: number;
+  isPointsEligible?: boolean;
+  volumeDiscountThreshold?: number;
+  volumeDiscountPercentage?: number;
+  volumeUnit?: string;
 }
 
 interface ShopClientPageProps {
@@ -95,6 +108,19 @@ export default function ShopClientPage({
             categorySlug: p.categorySlug,
             createdAt: p.createdAt,
             stockQuantity: p.stockQuantity,
+            shortDescription: p.shortDescription,
+            description: p.description,
+            productType: p.productType,
+            variations: p.variations,
+            attributes: p.attributes,
+            pointsKickInQty: p.pointsKickInQty,
+            pointsPerUnit: p.pointsPerUnit,
+            pointsThreshold: p.pointsThreshold,
+            pointsDiscountPercentage: p.pointsDiscountPercentage,
+            isPointsEligible: p.isPointsEligible,
+            volumeDiscountThreshold: p.volumeDiscountThreshold,
+            volumeDiscountPercentage: p.volumeDiscountPercentage,
+            volumeUnit: p.volumeUnit,
             pricingTierId: p.pricingTierId,
             pricingTierName: p.pricingTierName,
             pricingTiers: p.pricingTiers,
@@ -129,6 +155,19 @@ export default function ShopClientPage({
                     data.categorySlug || data.category?.toLowerCase().replace(/\s+/g, "-"),
                   createdAt: data.createdAt,
                   stockQuantity: Number(data.stockQuantity) || 0,
+                  shortDescription: data.shortDescription,
+                  description: data.description,
+                  productType: data.productType,
+                  variations: data.variations,
+                  attributes: data.attributes,
+                  pointsKickInQty: data.pointsKickInQty,
+                  pointsPerUnit: data.pointsPerUnit,
+                  pointsThreshold: data.pointsThreshold,
+                  pointsDiscountPercentage: data.pointsDiscountPercentage,
+                  isPointsEligible: data.isPointsEligible,
+                  volumeDiscountThreshold: data.volumeDiscountThreshold,
+                  volumeDiscountPercentage: data.volumeDiscountPercentage,
+                  volumeUnit: data.volumeUnit,
                   pricingTierId: data.pricingTierId,
                   pricingTierName: data.pricingTierName,
                   pricingTiers: data.pricingTiers,
@@ -709,9 +748,11 @@ export default function ShopClientPage({
                       productType: (product as any).productType,
                       variations: (product as any).variations,
                       attributes: (product as any).attributes,
+                      pointsKickInQty: (product as any).pointsKickInQty,
                       pointsPerUnit: (product as any).pointsPerUnit,
                       pointsThreshold: (product as any).pointsThreshold,
                       pointsDiscountPercentage: (product as any).pointsDiscountPercentage,
+                      isPointsEligible: (product as any).isPointsEligible,
                       volumeDiscountThreshold: (product as any).volumeDiscountThreshold,
                       volumeDiscountPercentage: (product as any).volumeDiscountPercentage,
                       volumeUnit: (product as any).volumeUnit,
