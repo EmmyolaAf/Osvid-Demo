@@ -43,6 +43,7 @@ interface SelectedElementData {
   id: string;
   name: string;
   domElement: HTMLElement;
+  heroSlideIndex?: number;
   text: string;
   originalText?: string;
   selector?: string;
@@ -116,6 +117,44 @@ function VisualEditorToolbarInner() {
     }
   }, [searchParams]);
 
+  // Pause hero slideshow while editing / saving; resume only after save completes
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isEditMode) {
+      document.body.setAttribute("data-visual-editing", "true");
+    } else {
+      document.body.removeAttribute("data-visual-editing");
+    }
+    const shouldPauseHero =
+      isEditMode &&
+      (selectedElement !== null ||
+        isConfirmModalOpen ||
+        saving ||
+        Object.keys(pendingOverrides).length > 0);
+
+    if (shouldPauseHero) {
+      document.body.setAttribute("data-visual-editing-paused", "true");
+    } else {
+      document.body.removeAttribute("data-visual-editing-paused");
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("osvid_hero_editor_state", {
+        detail: { paused: shouldPauseHero },
+      })
+    );
+
+    return () => {
+      document.body.removeAttribute("data-visual-editing");
+      document.body.removeAttribute("data-visual-editing-paused");
+      window.dispatchEvent(
+        new CustomEvent("osvid_hero_editor_state", {
+          detail: { paused: false },
+        })
+      );
+    };
+  }, [isEditMode, selectedElement, isConfirmModalOpen, saving, pendingOverrides]);
+
   // Load site content and apply saved element overrides on page load
   useEffect(() => {
     async function load() {
@@ -155,7 +194,8 @@ function VisualEditorToolbarInner() {
         target.closest("[role='dialog']") ||
         target.closest("[role='alertdialog']") ||
         target.closest("[data-no-edit]") ||
-        target.closest("[data-radix-portal]")
+        target.closest("[data-radix-portal]") ||
+        target.closest(".hero-pagination")
       ) {
         return true;
       }
@@ -163,8 +203,11 @@ function VisualEditorToolbarInner() {
     };
 
     const handleMouseOver = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (isExcluded(target)) return;
+      const rawTarget = e.target as HTMLElement;
+      if (isExcluded(rawTarget)) return;
+
+      const editableAncestor = rawTarget.closest("[data-editable-id]") as HTMLElement | null;
+      const target = editableAncestor && !isExcluded(editableAncestor) ? editableAncestor : rawTarget;
 
       // Check if target is a relevant text/button/card element
       const isCandidate =
@@ -188,16 +231,21 @@ function VisualEditorToolbarInner() {
     };
 
     const handleMouseOut = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (isExcluded(target)) return;
+      const rawTarget = e.target as HTMLElement;
+      if (isExcluded(rawTarget)) return;
+      const editableAncestor = rawTarget.closest("[data-editable-id]") as HTMLElement | null;
+      const target = editableAncestor && !isExcluded(editableAncestor) ? editableAncestor : rawTarget;
       target.style.outline = "";
       target.style.outlineOffset = "";
       setHoveredElement(null);
     };
 
     const handleClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (isExcluded(target)) return;
+      const rawTarget = e.target as HTMLElement;
+      if (isExcluded(rawTarget)) return;
+
+      const editableAncestor = rawTarget.closest("[data-editable-id]") as HTMLElement | null;
+      const target = editableAncestor && !isExcluded(editableAncestor) ? editableAncestor : rawTarget;
 
       const isCandidate =
         target.hasAttribute("data-editable-id") ||
@@ -219,6 +267,14 @@ function VisualEditorToolbarInner() {
           target.setAttribute("data-editable-id", id);
         }
 
+        const slideAttr =
+          target.getAttribute("data-hero-slide-index") ??
+          target.closest("[data-hero-slide-index]")?.getAttribute("data-hero-slide-index");
+        const heroSlideIndex =
+          slideAttr !== null && slideAttr !== undefined && slideAttr !== ""
+            ? Number(slideAttr)
+            : undefined;
+
         const selector = getElementSelector(target);
         const originalText = target.innerText?.trim() || "";
         const computed = window.getComputedStyle(target);
@@ -228,6 +284,7 @@ function VisualEditorToolbarInner() {
           id,
           name,
           domElement: target,
+          heroSlideIndex,
           text: target.innerText || "",
           originalText,
           selector,
@@ -292,22 +349,111 @@ function VisualEditorToolbarInner() {
     return null;
   }
 
-  // Handle Save directly to codebase
+  // Handle Save directly to codebase with per-slide integrity check & automatic revert on mismatch
   const handleConfirmSave = async () => {
+    const previousSiteContent = siteContent;
+    const previousElements: Record<string, ElementStyleOverride> = {
+      ...(siteContent.elements || {}),
+    };
+    const pendingSnapshot = { ...pendingOverrides };
+
+    const allHeroKeys = [
+      "hero-badge",
+      "hero-heading",
+      "hero-caption",
+      "hero-primary-btn",
+      "hero-slide-1-badge",
+      "hero-slide-1-heading",
+      "hero-slide-1-caption",
+      "hero-slide-1-primary-btn",
+      "hero-slide-2-badge",
+      "hero-slide-2-heading",
+      "hero-slide-2-caption",
+      "hero-slide-2-primary-btn",
+    ];
+
     try {
       setSaving(true);
+
+      // Pre-save guard: if a hero slide element is currently selected, verify its ID belongs to that exact slide
+      if (selectedElement && selectedElement.heroSlideIndex !== undefined) {
+        const expectedPrefix =
+          selectedElement.heroSlideIndex === 0
+            ? "hero-"
+            : `hero-slide-${selectedElement.heroSlideIndex}-`;
+        const isSlide0KeyOnWrongSlide =
+          selectedElement.heroSlideIndex > 0 &&
+          ["hero-badge", "hero-heading", "hero-caption", "hero-primary-btn"].includes(selectedElement.id);
+        if (isSlide0KeyOnWrongSlide || !selectedElement.id.startsWith(expectedPrefix)) {
+          throw new Error(
+            `Slide mismatch detected for "${selectedElement.id}" on Slide ${selectedElement.heroSlideIndex + 1}. Edit was reverted.`
+          );
+        }
+      }
+
       const updatedElements = {
-        ...(siteContent.elements || {}),
-        ...pendingOverrides,
+        ...previousElements,
+        ...pendingSnapshot,
       };
 
+      const actorName = userProfile?.displayName || user.email || "Admin";
       await saveSiteContent(
         { elements: updatedElements },
-        userProfile?.displayName || user.email || "Admin",
-        pendingOverrides,
+        actorName,
+        pendingSnapshot,
         pathname,
-        `Visual styling & content update on ${pathname} (${Object.keys(pendingOverrides).length} element(s))`
+        `Visual styling & content update on ${pathname} (${Object.keys(pendingSnapshot).length} element(s))`
       );
+
+      // Post-save verification: confirm every edited key saved accurately and no unrelated hero slide changed
+      const verified = await getSiteContent();
+      const verifiedElements = verified.elements || {};
+
+      let mismatchDetected = false;
+      for (const [id, expected] of Object.entries(pendingSnapshot)) {
+        const actual = verifiedElements[id];
+        if (!actual) {
+          mismatchDetected = true;
+          break;
+        }
+        if (expected.text !== undefined && actual.text !== expected.text) {
+          mismatchDetected = true;
+          break;
+        }
+      }
+
+      if (!mismatchDetected) {
+        for (const heroKey of allHeroKeys) {
+          if (pendingSnapshot[heroKey]) continue;
+          const prevVal = previousElements[heroKey]?.text;
+          const nextVal = verifiedElements[heroKey]?.text;
+          if (prevVal !== nextVal) {
+            mismatchDetected = true;
+            break;
+          }
+        }
+      }
+
+      if (mismatchDetected) {
+        // Revert database and DOM back to previous state
+        await saveSiteContent(
+          { elements: previousElements },
+          actorName,
+          {},
+          pathname,
+          `Auto-reverted mismatched hero slide update on ${pathname}`
+        );
+        setSiteContent(previousSiteContent);
+        applySavedStylesToDOM(previousElements);
+        window.dispatchEvent(new CustomEvent("osvid_content_updated", { detail: previousSiteContent }));
+        setPendingOverrides({});
+        setIsConfirmModalOpen(false);
+        setSelectedElement(null);
+        toast.error(
+          "Save verification failed: the change did not land on the edited slide, so it was reverted."
+        );
+        return;
+      }
 
       toast.success("Website content saved to codebase! Live for all visitors.");
       setPendingOverrides({});
@@ -315,7 +461,10 @@ function VisualEditorToolbarInner() {
       setSelectedElement(null);
     } catch (err: any) {
       console.error("Save to codebase error:", err);
-      toast.error(err.message || "Failed to save to codebase");
+      setSiteContent(previousSiteContent);
+      applySavedStylesToDOM(previousElements);
+      window.dispatchEvent(new CustomEvent("osvid_content_updated", { detail: previousSiteContent }));
+      toast.error(err.message || "Failed to save to codebase — reverted to previous state.");
     } finally {
       setSaving(false);
     }

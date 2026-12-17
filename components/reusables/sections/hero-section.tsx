@@ -21,7 +21,10 @@ export default function HeroSection() {
   const [currentRealIndex, setCurrentRealIndex] = useState(0);
   const [contentIsVisible, setContentIsVisible] = useState(true);
   const isAnimatingRef = useRef(false);
+  const swiperRef = useRef<any>(null);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [isEditorPaused, setIsEditorPaused] = useState(false);
+  const [isHoveredInEdit, setIsHoveredInEdit] = useState(false);
 
   useEffect(() => {
     getSiteContent().then(setSiteContent);
@@ -29,40 +32,114 @@ export default function HeroSection() {
     const handleUpdate = (e: any) => {
       if (e.detail) setSiteContent(e.detail);
     };
+    const handleEditorPause = (e: any) => {
+      setIsEditorPaused(Boolean(e?.detail?.paused));
+    };
+
+    if (typeof document !== "undefined" && document.body.hasAttribute("data-visual-editing-paused")) {
+      setIsEditorPaused(true);
+    }
+
     window.addEventListener("osvid_content_updated", handleUpdate);
-    return () => window.removeEventListener("osvid_content_updated", handleUpdate);
+    window.addEventListener("osvid_hero_editor_state", handleEditorPause);
+    return () => {
+      window.removeEventListener("osvid_content_updated", handleUpdate);
+      window.removeEventListener("osvid_hero_editor_state", handleEditorPause);
+    };
   }, []);
 
-  const primaryBtnOverride = siteContent.elements?.["hero-primary-btn"];
-  const badgeOverride = siteContent.elements?.["hero-badge"];
-  const headingOverride = siteContent.elements?.["hero-heading"];
-  const captionOverride = siteContent.elements?.["hero-caption"];
+  const shouldPauseSlideshow = isEditorPaused || isHoveredInEdit;
+
+  useEffect(() => {
+    const swiper = swiperRef.current;
+    if (!swiper?.autoplay) return;
+    if (shouldPauseSlideshow) {
+      swiper.autoplay.stop();
+    } else {
+      swiper.autoplay.start();
+    }
+  }, [shouldPauseSlideshow]);
+
+  const getSlideElementId = (
+    slideIdx: number,
+    part: "badge" | "heading" | "caption" | "primary-btn"
+  ) => (slideIdx === 0 ? `hero-${part}` : `hero-slide-${slideIdx}-${part}`);
 
   const slides = [
     {
+      index: 0,
       image: "/images/bgs/new-hero-2.webp",
-      heading: headingOverride?.text || `${siteContent.hero.titlePrimary} ${siteContent.hero.titleSecondary}`,
-      tagline: badgeOverride?.text || siteContent.hero.badge,
-      caption: captionOverride?.text || siteContent.hero.description,
-      ctaText: primaryBtnOverride?.text || siteContent.hero.primaryButtonText,
+      badgeId: getSlideElementId(0, "badge"),
+      headingId: getSlideElementId(0, "heading"),
+      captionId: getSlideElementId(0, "caption"),
+      primaryBtnId: getSlideElementId(0, "primary-btn"),
+      badgeOverride: siteContent.elements?.[getSlideElementId(0, "badge")],
+      headingOverride: siteContent.elements?.[getSlideElementId(0, "heading")],
+      captionOverride: siteContent.elements?.[getSlideElementId(0, "caption")],
+      primaryBtnOverride: siteContent.elements?.[getSlideElementId(0, "primary-btn")],
+      heading:
+        siteContent.elements?.[getSlideElementId(0, "heading")]?.text ||
+        `${siteContent.hero.titlePrimary} ${siteContent.hero.titleSecondary}`,
+      tagline:
+        siteContent.elements?.[getSlideElementId(0, "badge")]?.text ||
+        siteContent.hero.badge,
+      caption:
+        siteContent.elements?.[getSlideElementId(0, "caption")]?.text ||
+        siteContent.hero.description,
+      ctaText:
+        siteContent.elements?.[getSlideElementId(0, "primary-btn")]?.text ||
+        siteContent.hero.primaryButtonText,
       ctaLink: siteContent.hero.primaryButtonLink,
     },
     {
+      index: 1,
       image: "/images/bgs/new-hero.webp",
-      heading: "Engineered for Durability, Designed for Beauty",
-      tagline: "Commercial & Residential Excellence",
+      badgeId: getSlideElementId(1, "badge"),
+      headingId: getSlideElementId(1, "heading"),
+      captionId: getSlideElementId(1, "caption"),
+      primaryBtnId: getSlideElementId(1, "primary-btn"),
+      badgeOverride: siteContent.elements?.[getSlideElementId(1, "badge")],
+      headingOverride: siteContent.elements?.[getSlideElementId(1, "heading")],
+      captionOverride: siteContent.elements?.[getSlideElementId(1, "caption")],
+      primaryBtnOverride: siteContent.elements?.[getSlideElementId(1, "primary-btn")],
+      heading:
+        siteContent.elements?.[getSlideElementId(1, "heading")]?.text ||
+        "Engineered for Durability, Designed for Beauty",
+      tagline:
+        siteContent.elements?.[getSlideElementId(1, "badge")]?.text ||
+        "Commercial & Residential Excellence",
       caption:
+        siteContent.elements?.[getSlideElementId(1, "caption")]?.text ||
         "From polished concrete to decorative Increte floors, our solutions combine aesthetics with unmatched performance.",
-      ctaText: siteContent.hero.secondaryButtonText || "See Our Portfolio",
+      ctaText:
+        siteContent.elements?.[getSlideElementId(1, "primary-btn")]?.text ||
+        siteContent.hero.secondaryButtonText ||
+        "See Our Portfolio",
       ctaLink: siteContent.hero.secondaryButtonLink || "/portfolio",
     },
     {
+      index: 2,
       image: "/images/ceramic-flooring.jpg",
-      heading: "Innovation in Every Surface We Touch",
-      tagline: "25+ Years of Industry Leadership",
+      badgeId: getSlideElementId(2, "badge"),
+      headingId: getSlideElementId(2, "heading"),
+      captionId: getSlideElementId(2, "caption"),
+      primaryBtnId: getSlideElementId(2, "primary-btn"),
+      badgeOverride: siteContent.elements?.[getSlideElementId(2, "badge")],
+      headingOverride: siteContent.elements?.[getSlideElementId(2, "heading")],
+      captionOverride: siteContent.elements?.[getSlideElementId(2, "caption")],
+      primaryBtnOverride: siteContent.elements?.[getSlideElementId(2, "primary-btn")],
+      heading:
+        siteContent.elements?.[getSlideElementId(2, "heading")]?.text ||
+        "Innovation in Every Surface We Touch",
+      tagline:
+        siteContent.elements?.[getSlideElementId(2, "badge")]?.text ||
+        "25+ Years of Industry Leadership",
       caption:
+        siteContent.elements?.[getSlideElementId(2, "caption")]?.text ||
         "Join the thousands of satisfied clients who trust OSVID for their most demanding surface application projects.",
-      ctaText: "Discover Our Process",
+      ctaText:
+        siteContent.elements?.[getSlideElementId(2, "primary-btn")]?.text ||
+        "Discover Our Process",
       ctaLink: "/about",
     },
   ];
@@ -131,7 +208,15 @@ export default function HeroSection() {
   }, []);
 
   return (
-    <section className="relative w-full h-screen md:h-[90vh] overflow-hidden">
+    <section
+      className="relative w-full h-screen md:h-[90vh] overflow-hidden"
+      onMouseEnter={() => {
+        if (typeof document !== "undefined" && document.body.hasAttribute("data-visual-editing")) {
+          setIsHoveredInEdit(true);
+        }
+      }}
+      onMouseLeave={() => setIsHoveredInEdit(false)}
+    >
       {/* Floating Phone Button */}
       {showPhoneNumber && (
         <motion.div
@@ -157,6 +242,12 @@ export default function HeroSection() {
 
       <Swiper
         modules={[Autoplay, Pagination, EffectFade]}
+        onSwiper={(swiper) => {
+          swiperRef.current = swiper;
+          if (shouldPauseSlideshow && swiper?.autoplay) {
+            swiper.autoplay.stop();
+          }
+        }}
         autoplay={{ delay: AUTOPLAY_DELAY, disableOnInteraction: false }}
         effect="fade"
         fadeEffect={{ crossFade: true }}
@@ -173,7 +264,7 @@ export default function HeroSection() {
       >
         {slides.map((slide, index) => (
           <SwiperSlide key={index}>
-            <div className="relative h-full w-full">
+            <div className="relative h-full w-full" data-hero-slide-index={index}>
               {/* Background Image */}
               <div className="absolute inset-0 overflow-hidden">
                 <Image
@@ -216,36 +307,38 @@ export default function HeroSection() {
                         {/* Tagline */}
                         <motion.div variants={textVariants}>
                           <span
-                            data-editable-id="hero-badge"
-                            data-editable-name="Hero Tagline Badge"
+                            data-editable-id={slide.badgeId}
+                            data-editable-name={`Hero Slide ${index + 1} Tagline Badge`}
+                            data-hero-slide-index={index}
                             style={{
-                              color: badgeOverride?.textColor,
-                              backgroundColor: badgeOverride?.backgroundColor,
-                              borderRadius: badgeOverride?.borderRadius,
+                              color: slide.badgeOverride?.textColor,
+                              backgroundColor: slide.badgeOverride?.backgroundColor,
+                              borderRadius: slide.badgeOverride?.borderRadius,
                             }}
                             className="inline-block px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full text-orange-300 font-medium text-sm tracking-wider border border-orange-300/30 transition-all"
                           >
-                            {slides[currentRealIndex].tagline}
+                            {slide.tagline}
                           </span>
                         </motion.div>
 
                         {/* Main Heading */}
                         <motion.h1
                           variants={textVariants}
-                          data-editable-id="hero-heading"
-                          data-editable-name="Hero Main Heading"
+                          data-editable-id={slide.headingId}
+                          data-editable-name={`Hero Slide ${index + 1} Main Heading`}
+                          data-hero-slide-index={index}
                           style={{
-                            color: headingOverride?.textColor,
+                            color: slide.headingOverride?.textColor,
                           }}
                           className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-[1.1] tracking-tight"
                         >
                           <span className="text-orange-400">
-                            {slides[currentRealIndex].heading
+                            {slide.heading
                               .split(" ")
                               .slice(0, 2)
                               .join(" ")}
                           </span>{" "}
-                          {slides[currentRealIndex].heading
+                          {slide.heading
                             .split(" ")
                             .slice(2)
                             .join(" ")}
@@ -254,14 +347,15 @@ export default function HeroSection() {
                         {/* Caption */}
                         <motion.p
                           variants={textVariants}
-                          data-editable-id="hero-caption"
-                          data-editable-name="Hero Subtitle / Description"
+                          data-editable-id={slide.captionId}
+                          data-editable-name={`Hero Slide ${index + 1} Subtitle`}
+                          data-hero-slide-index={index}
                           style={{
-                            color: captionOverride?.textColor,
+                            color: slide.captionOverride?.textColor,
                           }}
                           className="text-base sm:text-lg md:text-xl text-white/90 leading-relaxed max-w-3xl lg:max-w-4xl"
                         >
-                          {slides[currentRealIndex].caption}
+                          {slide.caption}
                         </motion.p>
 
                         {/* CTA Buttons */}
@@ -271,17 +365,18 @@ export default function HeroSection() {
                         >
                           <Button
                             asChild
-                            data-editable-id="hero-primary-btn"
-                            data-editable-name="Hero Primary Action Button"
+                            data-editable-id={slide.primaryBtnId}
+                            data-editable-name={`Hero Slide ${index + 1} Action Button`}
+                            data-hero-slide-index={index}
                             style={{
-                              color: primaryBtnOverride?.textColor,
-                              backgroundColor: primaryBtnOverride?.backgroundColor,
-                              borderRadius: primaryBtnOverride?.borderRadius,
+                              color: slide.primaryBtnOverride?.textColor,
+                              backgroundColor: slide.primaryBtnOverride?.backgroundColor,
+                              borderRadius: slide.primaryBtnOverride?.borderRadius,
                             }}
                             className="h-11 sm:h-12 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer"
                           >
-                            <Link href={slides[currentRealIndex].ctaLink}>
-                              {slides[currentRealIndex].ctaText}
+                            <Link href={slide.ctaLink}>
+                              {slide.ctaText}
                               <ArrowRight className="ml-2 h-4 w-4" />
                             </Link>
                           </Button>
