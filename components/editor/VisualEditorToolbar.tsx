@@ -38,6 +38,11 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { applyElementOverridesToDOM } from "./SiteContentApplier";
+import {
+  sanitizeRichTextHtml,
+  stripHtmlTagsSimple,
+  OSVID_BRAND_COLORS,
+} from "@/lib/sanitize-rich-text";
 
 interface SelectedElementData {
   id: string;
@@ -93,11 +98,18 @@ function VisualEditorToolbarInner() {
 
   // Inspector form states
   const [editText, setEditText] = useState("");
+  const [editHtml, setEditHtml] = useState("");
   const [editTextColor, setEditTextColor] = useState("");
+  const [customTextHex, setCustomTextHex] = useState("#F76001");
   const [editBgColor, setEditBgColor] = useState("");
+  const [customBgHex, setCustomBgHex] = useState("#0D1A6B");
   const [editBorderRadius, setEditBorderRadius] = useState("");
   const [editFontSize, setEditFontSize] = useState("");
   const [editFontWeight, setEditFontWeight] = useState("");
+  const [hasTextSelection, setHasTextSelection] = useState(false);
+
+  const richEditorRef = useRef<HTMLDivElement | null>(null);
+  const savedRangeRef = useRef<Range | null>(null);
 
   // Pending unsaved overrides
   const [pendingOverrides, setPendingOverrides] = useState<Record<string, ElementStyleOverride>>({});
@@ -295,12 +307,29 @@ function VisualEditorToolbarInner() {
           fontWeight: target.style.fontWeight || computed.fontWeight || "400",
         });
 
-        setEditText(target.innerText || "");
-        setEditTextColor(target.style.color || computed.color || "");
-        setEditBgColor(target.style.backgroundColor || computed.backgroundColor || "");
+        const textNode =
+          (target.querySelector("[data-editable-text='true']") as HTMLElement | null) || target;
+        const savedOverride = siteContent.elements?.[id];
+        const initialHtml =
+          savedOverride?.html ||
+          sanitizeRichTextHtml(textNode.innerHTML || "") ||
+          target.innerText ||
+          "";
+        const initialText = target.innerText || "";
+
+        setEditText(initialText);
+        setEditHtml(initialHtml);
+        const resolvedTextColor = target.style.color || computed.color || "";
+        const resolvedBgColor = target.style.backgroundColor || computed.backgroundColor || "";
+        setEditTextColor(resolvedTextColor);
+        if (resolvedTextColor.startsWith("#")) setCustomTextHex(resolvedTextColor);
+        setEditBgColor(resolvedBgColor);
+        if (resolvedBgColor.startsWith("#")) setCustomBgHex(resolvedBgColor);
         setEditBorderRadius(target.style.borderRadius || computed.borderRadius || "0px");
         setEditFontSize(target.style.fontSize || computed.fontSize || "16px");
         setEditFontWeight(target.style.fontWeight || computed.fontWeight || "400");
+        savedRangeRef.current = null;
+        setHasTextSelection(false);
       }
     };
 
@@ -315,13 +344,38 @@ function VisualEditorToolbarInner() {
     };
   }, [isEditMode, isSelectMode, isConfirmModalOpen]);
 
+  // Sync rich editor DOM only when switching selected element
+  useEffect(() => {
+    if (richEditorRef.current && selectedElement) {
+      richEditorRef.current.innerHTML = editHtml || editText || "";
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedElement?.id]);
+
   // Realtime live DOM updates when inspector form changes
   const updateSelectedDOM = (updates: Partial<ElementStyleOverride>) => {
     if (!selectedElement || !selectedElement.domElement) return;
 
     const el = selectedElement.domElement;
-    if (updates.text !== undefined) {
-      if (el.childElementCount === 0 || el.tagName === "BUTTON" || el.tagName === "SPAN" || el.tagName.startsWith("H") || el.tagName === "P") {
+    const textTarget =
+      (el.querySelector("[data-editable-text='true']") as HTMLElement | null) || el;
+
+    if (updates.html !== undefined) {
+      const cleanHtml = sanitizeRichTextHtml(updates.html);
+      if (textTarget !== el || !el.querySelector("svg")) {
+        textTarget.innerHTML = cleanHtml;
+      }
+    } else if (updates.text !== undefined) {
+      if (textTarget !== el) {
+        textTarget.innerText = updates.text;
+      } else if (
+        el.childElementCount === 0 ||
+        ((el.tagName === "BUTTON" ||
+          el.tagName === "SPAN" ||
+          el.tagName.startsWith("H") ||
+          el.tagName === "P") &&
+          !el.querySelector("svg"))
+      ) {
         el.innerText = updates.text;
       }
     }
@@ -343,6 +397,71 @@ function VisualEditorToolbarInner() {
         ...updates,
       },
     }));
+  };
+
+  const captureRichSelection = () => {
+    if (typeof window === "undefined" || !richEditorRef.current) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && richEditorRef.current.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      if (!range.collapsed) {
+        savedRangeRef.current = range.cloneRange();
+        setHasTextSelection(true);
+        return;
+      }
+    }
+    savedRangeRef.current = null;
+    setHasTextSelection(false);
+  };
+
+  const applyColorToSelectionOrBlock = (rawColor: string) => {
+    const color = rawColor.trim();
+    if (!color) return;
+
+    if (
+      savedRangeRef.current &&
+      !savedRangeRef.current.collapsed &&
+      richEditorRef.current
+    ) {
+      const range = savedRangeRef.current;
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+
+      const span = document.createElement("span");
+      span.style.color = color;
+      const fragment = range.extractContents();
+      span.appendChild(fragment);
+      range.insertNode(span);
+
+      const cleanHtml = sanitizeRichTextHtml(richEditorRef.current.innerHTML);
+      const plainText = stripHtmlTagsSimple(cleanHtml);
+      richEditorRef.current.innerHTML = cleanHtml;
+      setEditHtml(cleanHtml);
+      setEditText(plainText);
+      updateSelectedDOM({ html: cleanHtml, text: plainText });
+
+      savedRangeRef.current = null;
+      setHasTextSelection(false);
+      sel?.removeAllRanges();
+      toast.success(`Applied ${color} to highlighted text`);
+      return;
+    }
+
+    setEditTextColor(color);
+    if (color.startsWith("#")) setCustomTextHex(color);
+    updateSelectedDOM({ textColor: color });
+  };
+
+  const clearPartialTextColors = () => {
+    if (!richEditorRef.current) return;
+    const plain = stripHtmlTagsSimple(richEditorRef.current.innerHTML);
+    richEditorRef.current.innerText = plain;
+    setEditHtml(plain);
+    setEditText(plain);
+    savedRangeRef.current = null;
+    setHasTextSelection(false);
+    updateSelectedDOM({ html: "", text: plain });
   };
 
   if (!canEdit || !user || !isEditMode) {
@@ -417,6 +536,10 @@ function VisualEditorToolbarInner() {
           break;
         }
         if (expected.text !== undefined && actual.text !== expected.text) {
+          mismatchDetected = true;
+          break;
+        }
+        if (expected.html !== undefined && (actual.html || "") !== expected.html) {
           mismatchDetected = true;
           break;
         }
@@ -594,22 +717,41 @@ function VisualEditorToolbarInner() {
             </button>
           </div>
 
-          {/* Text Content Field */}
+          {/* Rich Text Content Field (supports highlighting partial text for color) */}
           <div>
-            <Label className="text-[11px] font-bold uppercase text-slate-600 mb-1 block">
-              Text in it
-            </Label>
-            <textarea
-              value={editText}
-              onChange={(e) => {
-                const val = e.target.value;
-                setEditText(val);
-                updateSelectedDOM({ text: val });
+            <div className="flex items-center justify-between mb-1">
+              <Label className="text-[11px] font-bold uppercase text-slate-600">
+                Text in it
+              </Label>
+              {editHtml.includes("<span") && (
+                <button
+                  type="button"
+                  onClick={clearPartialTextColors}
+                  className="text-[10px] font-semibold text-orange-600 hover:text-orange-700 underline cursor-pointer"
+                >
+                  Reset Partial Colors
+                </button>
+              )}
+            </div>
+            <div
+              ref={richEditorRef}
+              contentEditable
+              suppressContentEditableWarning
+              onInput={(e) => {
+                const cleanHtml = sanitizeRichTextHtml(e.currentTarget.innerHTML);
+                const plainText = stripHtmlTagsSimple(cleanHtml);
+                setEditHtml(cleanHtml);
+                setEditText(plainText);
+                updateSelectedDOM({ html: cleanHtml, text: plainText });
               }}
-              rows={3}
-              placeholder="Enter text..."
-              className="w-full text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-slate-50/50"
+              onMouseUp={captureRichSelection}
+              onKeyUp={captureRichSelection}
+              onSelect={captureRichSelection}
+              className="w-full min-h-[76px] max-h-[150px] overflow-y-auto text-xs p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-slate-50/70 whitespace-pre-wrap break-words"
             />
+            <p className="text-[10px] text-slate-500 mt-1">
+              Highlight any words above and pick a color below to color only those words.
+            </p>
           </div>
 
           {/* Roundness / Border Radius */}
@@ -658,44 +800,87 @@ function VisualEditorToolbarInner() {
             />
           </div>
 
-          {/* Text Color */}
+          {/* Text Color (Brand Colors + Color Wheel + Hex Code, applies to Highlighted Text or Whole Block) */}
           <div>
-            <Label className="text-[11px] font-bold uppercase text-slate-600 mb-1.5 block">
-              Text Color
-            </Label>
-            <div className="flex items-center gap-1.5 mb-2">
-              {[
-                { label: "White", value: "#ffffff" },
-                { label: "Black", value: "#000000" },
-                { label: "Orange", value: "#ea580c" },
-                { label: "Amber", value: "#f59e0b" },
-                { label: "Slate", value: "#334155" },
-                { label: "Blue", value: "#2563eb" },
-              ].map((c) => (
+            <div className="flex items-center justify-between mb-1.5">
+              <Label className="text-[11px] font-bold uppercase text-slate-600">
+                Text Color
+              </Label>
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  hasTextSelection
+                    ? "bg-orange-100 text-orange-700"
+                    : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {hasTextSelection ? "Highlighted Text" : "Whole Block"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 mb-2">
+              {OSVID_BRAND_COLORS.map((c) => (
                 <button
                   key={c.value}
                   type="button"
-                  onClick={() => {
-                    setEditTextColor(c.value);
-                    updateSelectedDOM({ textColor: c.value });
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => applyColorToSelectionOrBlock(c.value)}
                   style={{ backgroundColor: c.value }}
-                  className={`w-6 h-6 rounded-full border border-slate-300 shadow-xs transition-transform ${
-                    editTextColor === c.value ? "scale-125 ring-2 ring-orange-500" : ""
+                  className={`w-6 h-6 rounded-full border border-slate-300 shadow-xs transition-transform cursor-pointer ${
+                    editTextColor.toLowerCase() === c.value.toLowerCase() && !hasTextSelection
+                      ? "scale-115 ring-2 ring-orange-500"
+                      : "hover:scale-110"
                   }`}
                   title={c.label}
                 />
               ))}
               <input
                 type="color"
-                value={editTextColor.startsWith("#") ? editTextColor : "#000000"}
+                value={/^#[0-9a-fA-F]{6}$/.test(customTextHex) ? customTextHex : "#F76001"}
+                onMouseDown={(e) => e.preventDefault()}
                 onChange={(e) => {
-                  setEditTextColor(e.target.value);
-                  updateSelectedDOM({ textColor: e.target.value });
+                  const val = e.target.value.toUpperCase();
+                  setCustomTextHex(val);
+                  applyColorToSelectionOrBlock(val);
                 }}
                 className="w-7 h-7 rounded-lg border border-slate-200 cursor-pointer p-0.5 ml-auto"
-                title="Custom Color"
+                title="Color Wheel"
               />
+            </div>
+
+            {/* Typeable Hex Code Input */}
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={customTextHex}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomTextHex(val);
+                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim()) && !hasTextSelection) {
+                    setEditTextColor(val.trim());
+                    updateSelectedDOM({ textColor: val.trim() });
+                  }
+                }}
+                placeholder="#F76001"
+                className="h-7 text-xs font-mono uppercase px-2 rounded-lg border-slate-200"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const clean = customTextHex.trim().startsWith("#")
+                    ? customTextHex.trim()
+                    : `#${customTextHex.trim()}`;
+                  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(clean)) {
+                    setCustomTextHex(clean.toUpperCase());
+                    applyColorToSelectionOrBlock(clean);
+                  } else {
+                    toast.error("Enter a valid hex color code like #F76001 or #0D1A6B.");
+                  }
+                }}
+                className="h-7 px-2.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-lg shrink-0 cursor-pointer"
+              >
+                Apply
+              </Button>
             </div>
           </div>
 
@@ -704,12 +889,13 @@ function VisualEditorToolbarInner() {
             <Label className="text-[11px] font-bold uppercase text-slate-600 mb-1.5 block">
               Background Color
             </Label>
-            <div className="flex items-center gap-1.5 mb-2">
+            <div className="flex flex-wrap items-center gap-1.5 mb-2">
               {[
                 { label: "Transparent", value: "transparent" },
-                { label: "Dark", value: "#0f172a" },
-                { label: "Orange", value: "#ea580c" },
-                { label: "White", value: "#ffffff" },
+                { label: "Osvid Brand Orange", value: "#F76001" },
+                { label: "Osvid Brand Navy", value: "#0D1A6B" },
+                { label: "Dark Slate", value: "#0f172a" },
+                { label: "Pure White", value: "#ffffff" },
                 { label: "Glass", value: "rgba(255, 255, 255, 0.1)" },
               ].map((c) => (
                 <button
@@ -717,10 +903,13 @@ function VisualEditorToolbarInner() {
                   type="button"
                   onClick={() => {
                     setEditBgColor(c.value);
+                    if (c.value.startsWith("#")) setCustomBgHex(c.value);
                     updateSelectedDOM({ backgroundColor: c.value });
                   }}
-                  className={`w-6 h-6 rounded-full border border-slate-300 shadow-xs flex items-center justify-center text-[8px] font-bold transition-transform ${
-                    editBgColor === c.value ? "scale-125 ring-2 ring-orange-500" : ""
+                  className={`w-6 h-6 rounded-full border border-slate-300 shadow-xs flex items-center justify-center text-[8px] font-bold transition-transform cursor-pointer ${
+                    editBgColor.toLowerCase() === c.value.toLowerCase()
+                      ? "scale-115 ring-2 ring-orange-500"
+                      : "hover:scale-110"
                   }`}
                   style={{ backgroundColor: c.value }}
                   title={c.label}
@@ -730,14 +919,50 @@ function VisualEditorToolbarInner() {
               ))}
               <input
                 type="color"
-                value={editBgColor.startsWith("#") ? editBgColor : "#ffffff"}
+                value={/^#[0-9a-fA-F]{6}$/.test(customBgHex) ? customBgHex : "#0D1A6B"}
                 onChange={(e) => {
-                  setEditBgColor(e.target.value);
-                  updateSelectedDOM({ backgroundColor: e.target.value });
+                  const val = e.target.value.toUpperCase();
+                  setCustomBgHex(val);
+                  setEditBgColor(val);
+                  updateSelectedDOM({ backgroundColor: val });
                 }}
                 className="w-7 h-7 rounded-lg border border-slate-200 cursor-pointer p-0.5 ml-auto"
-                title="Custom Background"
+                title="Custom Background Color Wheel"
               />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Input
+                value={customBgHex}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomBgHex(val);
+                  if (/^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+                    setEditBgColor(val.trim());
+                    updateSelectedDOM({ backgroundColor: val.trim() });
+                  }
+                }}
+                placeholder="#0D1A6B"
+                className="h-7 text-xs font-mono uppercase px-2 rounded-lg border-slate-200"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const clean = customBgHex.trim().startsWith("#")
+                    ? customBgHex.trim()
+                    : `#${customBgHex.trim()}`;
+                  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(clean)) {
+                    setCustomBgHex(clean.toUpperCase());
+                    setEditBgColor(clean);
+                    updateSelectedDOM({ backgroundColor: clean });
+                  } else {
+                    toast.error("Enter a valid hex color code like #0D1A6B.");
+                  }
+                }}
+                className="h-7 px-2.5 text-[11px] font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-lg shrink-0 cursor-pointer"
+              >
+                Apply
+              </Button>
             </div>
           </div>
 

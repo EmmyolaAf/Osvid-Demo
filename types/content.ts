@@ -39,6 +39,7 @@ export interface ContactInfoContent {
 
 export interface ElementStyleOverride {
   text?: string;
+  html?: string;
   textColor?: string;
   backgroundColor?: string;
   borderRadius?: string;

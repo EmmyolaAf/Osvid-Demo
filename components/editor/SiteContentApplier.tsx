@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { getSiteContent } from "@/lib/firebase/content";
 import { ElementStyleOverride } from "@/types/content";
+import { sanitizeRichTextHtml } from "@/lib/sanitize-rich-text";
 
 /**
  * Searches the DOM robustly to find the target element by:
@@ -85,10 +86,23 @@ export function applyElementOverridesToDOM(elements: Record<string, ElementStyle
         el.setAttribute("data-editable-id", id);
       }
 
-      // Apply text override if text changed
-      if (style.text !== undefined && style.text !== null) {
+      // Apply rich-text HTML override (partial text colors) or plain text override
+      if (style.html !== undefined && style.html !== null && style.html.trim() !== "") {
+        const cleanHtml = sanitizeRichTextHtml(style.html);
+        if (["BUTTON", "A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "SPAN"].includes(el.tagName)) {
+          const textTarget = el.querySelector("[data-editable-text='true']") as HTMLElement | null;
+          if (textTarget) {
+            textTarget.innerHTML = cleanHtml;
+          } else if (!el.querySelector("svg")) {
+            el.innerHTML = cleanHtml;
+          }
+        }
+      } else if (style.text !== undefined && style.text !== null) {
         // Only replace innerText if it doesn't destroy complex interactive child components
-        if (el.childElementCount === 0 || ["BUTTON", "A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "SPAN"].includes(el.tagName)) {
+        const textTarget = el.querySelector("[data-editable-text='true']") as HTMLElement | null;
+        if (textTarget) {
+          textTarget.innerText = style.text;
+        } else if (el.childElementCount === 0 || (["BUTTON", "A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "SPAN"].includes(el.tagName) && !el.querySelector("svg"))) {
           el.innerText = style.text;
         }
       }

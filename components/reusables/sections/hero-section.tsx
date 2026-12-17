@@ -15,6 +15,7 @@ import { formatUniversalPhoneNumber } from "@/helpers/formatPhoneNumber";
 import companyData from "@/data/company";
 import { getSiteContent } from "@/lib/firebase/content";
 import { SiteContent, DEFAULT_SITE_CONTENT } from "@/types/content";
+import { sanitizeRichTextHtml } from "@/lib/sanitize-rich-text";
 
 export default function HeroSection() {
   const [, setActiveIndex] = useState(0);
@@ -317,7 +318,16 @@ export default function HeroSection() {
                             }}
                             className="inline-block px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full text-orange-300 font-medium text-sm tracking-wider border border-orange-300/30 transition-all"
                           >
-                            {slide.tagline}
+                            {slide.badgeOverride?.html ? (
+                              <span
+                                data-editable-text="true"
+                                dangerouslySetInnerHTML={{
+                                  __html: sanitizeRichTextHtml(slide.badgeOverride.html),
+                                }}
+                              />
+                            ) : (
+                              slide.tagline
+                            )}
                           </span>
                         </motion.div>
 
@@ -332,16 +342,27 @@ export default function HeroSection() {
                           }}
                           className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-white leading-[1.1] tracking-tight"
                         >
-                          <span className="text-orange-400">
-                            {slide.heading
-                              .split(" ")
-                              .slice(0, 2)
-                              .join(" ")}
-                          </span>{" "}
-                          {slide.heading
-                            .split(" ")
-                            .slice(2)
-                            .join(" ")}
+                          {slide.headingOverride?.html ? (
+                            <span
+                              data-editable-text="true"
+                              dangerouslySetInnerHTML={{
+                                __html: sanitizeRichTextHtml(slide.headingOverride.html),
+                              }}
+                            />
+                          ) : (
+                            <>
+                              <span className="text-orange-400">
+                                {slide.heading
+                                  .split(" ")
+                                  .slice(0, 2)
+                                  .join(" ")}
+                              </span>{" "}
+                              {slide.heading
+                                .split(" ")
+                                .slice(2)
+                                .join(" ")}
+                            </>
+                          )}
                         </motion.h1>
 
                         {/* Caption */}
@@ -355,7 +376,16 @@ export default function HeroSection() {
                           }}
                           className="text-base sm:text-lg md:text-xl text-white/90 leading-relaxed max-w-3xl lg:max-w-4xl"
                         >
-                          {slide.caption}
+                          {slide.captionOverride?.html ? (
+                            <span
+                              data-editable-text="true"
+                              dangerouslySetInnerHTML={{
+                                __html: sanitizeRichTextHtml(slide.captionOverride.html),
+                              }}
+                            />
+                          ) : (
+                            slide.caption
+                          )}
                         </motion.p>
 
                         {/* CTA Buttons */}
@@ -376,7 +406,16 @@ export default function HeroSection() {
                             className="h-11 sm:h-12 px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer"
                           >
                             <Link href={slide.ctaLink}>
-                              {slide.ctaText}
+                              {slide.primaryBtnOverride?.html ? (
+                                <span
+                                  data-editable-text="true"
+                                  dangerouslySetInnerHTML={{
+                                    __html: sanitizeRichTextHtml(slide.primaryBtnOverride.html),
+                                  }}
+                                />
+                              ) : (
+                                <span data-editable-text="true">{slide.ctaText}</span>
+                              )}
                               <ArrowRight className="ml-2 h-4 w-4" />
                             </Link>
                           </Button>
