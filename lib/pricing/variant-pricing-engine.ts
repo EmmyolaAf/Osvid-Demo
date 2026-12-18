@@ -272,24 +272,24 @@ export function calculateEffectiveVariantPrice(
   let appliedPointsPct: number | undefined = undefined;
 
   const globalCfg = params.globalCartPointsConfig;
-  if (globalCfg?.enabled) {
-    // When Cart-Wide Point System is enabled, it overrules individual product point rules
-    if (
-      Number(globalCfg.pointsThreshold) > 0 &&
-      Number(globalCfg.discountPercentage) > 0 &&
-      accumulatedPoints >= Number(globalCfg.pointsThreshold)
-    ) {
-      isPointsDiscountApplied = true;
-      isGlobalCartDiscountApplied = true;
-      appliedPointsPct = Math.min(100, Math.max(0, Number(globalCfg.discountPercentage)));
-      const globalDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
-      postVolumePrice = globalDiscountedPrice;
-    }
+  if (
+    globalCfg?.enabled &&
+    Number(globalCfg.pointsThreshold) > 0 &&
+    Number(globalCfg.discountPercentage) > 0 &&
+    accumulatedPoints >= Number(globalCfg.pointsThreshold)
+  ) {
+    // Combined cart points reached the Cart-Wide threshold: overrules individual product point discounts
+    isPointsDiscountApplied = true;
+    isGlobalCartDiscountApplied = true;
+    appliedPointsPct = Math.min(100, Math.max(0, Number(globalCfg.discountPercentage)));
+    const globalDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
+    postVolumePrice = globalDiscountedPrice;
   } else if (
     effectiveThreshold > 0 &&
     accumulatedPoints >= effectiveThreshold &&
     effectivePointsDiscountPct > 0
   ) {
+    // Below Cart-Wide threshold (or disabled): evaluate individual product point discount
     isPointsDiscountApplied = true;
     appliedPointsPct = Math.min(100, Math.max(0, effectivePointsDiscountPct));
     const pointsDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));

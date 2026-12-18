@@ -11,7 +11,6 @@ import {
 } from "@/types/commerce";
 import { DiscountCode } from "@/types/auth";
 import {
-  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
@@ -368,24 +367,9 @@ export async function calculateAuthoritativeQuote(params: {
   totalCartPoints = Math.round(totalCartPoints * 100) / 100;
 
   const globalCartPointsConfig = await readGlobalCartPointsConfig(params.transaction);
-  if (globalCartPointsConfig?.enabled && Number(globalCartPointsConfig.pointsPerUnit) > 0) {
-    const totalCartQuantity = canonicalItems.reduce((acc, it) => acc + it.quantity, 0);
-    totalCartPoints = calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig);
-  }
 
-  // Resolve customer's accumulated qualifying points from user account if authenticated
-  let accountPoints = Number(params.customerQualifyingPoints) || 0;
-  if (!accountPoints && params.authenticatedUserId) {
-    try {
-      const userRef = adminDb.collection("users").doc(params.authenticatedUserId);
-      const userSnap = params.transaction ? await params.transaction.get(userRef) : await userRef.get();
-      if (userSnap.exists) {
-        accountPoints = Number(userSnap.data()?.accumulatedQualifyingPoints) || 0;
-      }
-    } catch {
-      // Graceful fallback to 0
-    }
-  }
+  // Points bank disabled: points are calculated strictly from the current cart
+  const accountPoints = 0;
 
   const totalAccumulatedPoints = Math.round((totalCartPoints + accountPoints) * 100) / 100;
 

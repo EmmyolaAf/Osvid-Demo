@@ -12,7 +12,6 @@ import {
 import { useRouter } from "next/navigation";
 import { PricingTierItem } from "@/types/auth";
 import {
-  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
@@ -145,20 +144,13 @@ export function getEffectiveCartItemPrice(
   );
 
   const activeItems = allItems && allItems.length > 0 ? allItems : [item];
-  const totalCartQuantity = activeItems.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0);
-  const useCartWidePointsRule =
-    !ignorePointsDiscount &&
-    Boolean(globalCartPointsConfig?.enabled) &&
-    Number(globalCartPointsConfig?.pointsPerUnit) > 0;
-
-  const totalCartPoints = useCartWidePointsRule
-    ? calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig)
-    : Math.round(
-        activeItems.reduce(
-          (acc, i) => acc + calculateItemEarnedPoints(i.quantity, i.pointsPerUnit, i.pointsKickInQty),
-          0
-        ) * 100
-      ) / 100;
+  const totalCartPoints =
+    Math.round(
+      activeItems.reduce(
+        (acc, i) => acc + calculateItemEarnedPoints(i.quantity, i.pointsPerUnit, i.pointsKickInQty),
+        0
+      ) * 100
+    ) / 100;
   const totalAccumulatedPoints =
     Math.round((totalCartPoints + (Number(accountQualifyingPoints) || 0)) * 100) / 100;
 
@@ -259,7 +251,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user, userProfile } = useAuth();
-  const accountQualifyingPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
+  const accountQualifyingPoints = 0; // Points bank disabled: points apply per order only
   const [globalCartPointsConfig, setGlobalCartPointsConfig] = useState<GlobalCartPointsSettings>({
     enabled: false,
     pointsThreshold: 0,
@@ -677,16 +669,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       return sum + unitPrice * item.quantity;
     }, 0);
-    const useCartWidePointsRule =
-      Boolean(globalCartPointsConfig?.enabled) && Number(globalCartPointsConfig?.pointsPerUnit) > 0;
-    const totalCartPoints = useCartWidePointsRule
-      ? calculateCartWideEarnedPoints(totalItems, globalCartPointsConfig)
-      : Math.round(
-          cart.reduce(
-            (sum, item) => sum + calculateItemEarnedPoints(item.quantity, item.pointsPerUnit, item.pointsKickInQty),
-            0
-          ) * 100
-        ) / 100;
+    const totalCartPoints =
+      Math.round(
+        cart.reduce(
+          (sum, item) => sum + calculateItemEarnedPoints(item.quantity, item.pointsPerUnit, item.pointsKickInQty),
+          0
+        ) * 100
+      ) / 100;
     return { totalItems, subtotal, subtotalWithoutPoints, totalCartPoints };
   }, [cart, accountQualifyingPoints, globalCartPointsConfig]);
 

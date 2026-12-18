@@ -77,7 +77,7 @@ export default function ProductCard({
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
-  const { cart, addToCart, initiateBuyNow } = useCart();
+  const { cart, addToCart, initiateBuyNow, globalCartPointsConfig } = useCart();
 
   const mainImage = product.imageUrl || product.image || "/images/placeholder.webp";
   const isVariableProduct =
@@ -825,6 +825,19 @@ export default function ProductCard({
               )}
             </div>
           )}
+
+          {/* Subtle combined cart-wide points write-up (plain text, not a button) */}
+          {globalCartPointsConfig?.enabled &&
+            globalCartPointsConfig.pointsThreshold > 0 &&
+            globalCartPointsConfig.discountPercentage > 0 && (
+              <p className="text-[10.5px] text-slate-500 leading-snug">
+                Combined cart offer: Reach {globalCartPointsConfig.pointsThreshold} total pts in your cart for{" "}
+                <span className="font-semibold text-slate-700">
+                  {globalCartPointsConfig.discountPercentage}% off
+                </span>{" "}
+                your entire order.
+              </p>
+            )}
 
           {/* Multiple Variations Notice for Variable Products */}
           {isVariableProduct && (

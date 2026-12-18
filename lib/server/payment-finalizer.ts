@@ -832,18 +832,11 @@ export async function finalizeSuccessfulPayment(
 
       transaction.set(orderDocRef, newOrder);
 
-      // Customer metrics: update strictly for authenticated accounts
-      // Save leftover points and deduct any points redeemed for this order's discount
+      // Customer metrics: update strictly for authenticated accounts (points bank disabled)
       if (userDocRef) {
-        const pointsRedeemed = Number(currentSession.pointsRedeemed) || 0;
-        const nextAccountPoints = Math.max(
-          0,
-          Math.round((currentAccountPoints + orderTotalPoints - pointsRedeemed) * 100) / 100
-        );
         transaction.update(userDocRef, {
           totalOrders: FieldValue.increment(1),
           totalSpent: FieldValue.increment(currentSession.totalAmount),
-          accumulatedQualifyingPoints: nextAccountPoints,
           lastOrderDate: nowIso,
         });
       }
