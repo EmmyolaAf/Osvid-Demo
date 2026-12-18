@@ -41,6 +41,8 @@ export interface CalculateEffectiveVariantPriceParams {
   accumulatedQualifyingPoints?: number;
   globalCartPointsConfig?: {
     enabled: boolean;
+    pointsKickInQty?: number;
+    pointsPerUnit?: number;
     pointsThreshold: number;
     discountPercentage: number;
   };
@@ -270,18 +272,19 @@ export function calculateEffectiveVariantPrice(
   let appliedPointsPct: number | undefined = undefined;
 
   const globalCfg = params.globalCartPointsConfig;
-  if (
-    globalCfg?.enabled &&
-    Number(globalCfg.pointsThreshold) > 0 &&
-    Number(globalCfg.discountPercentage) > 0 &&
-    accumulatedPoints >= Number(globalCfg.pointsThreshold)
-  ) {
-    // Global Cart Points Discount overrides individual product/variation discounts
-    isPointsDiscountApplied = true;
-    isGlobalCartDiscountApplied = true;
-    appliedPointsPct = Math.min(100, Math.max(0, Number(globalCfg.discountPercentage)));
-    const globalDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
-    postVolumePrice = globalDiscountedPrice;
+  if (globalCfg?.enabled) {
+    // When Cart-Wide Point System is enabled, it overrules individual product point rules
+    if (
+      Number(globalCfg.pointsThreshold) > 0 &&
+      Number(globalCfg.discountPercentage) > 0 &&
+      accumulatedPoints >= Number(globalCfg.pointsThreshold)
+    ) {
+      isPointsDiscountApplied = true;
+      isGlobalCartDiscountApplied = true;
+      appliedPointsPct = Math.min(100, Math.max(0, Number(globalCfg.discountPercentage)));
+      const globalDiscountedPrice = Math.round(baseUnitPrice * (1 - appliedPointsPct / 100));
+      postVolumePrice = globalDiscountedPrice;
+    }
   } else if (
     effectiveThreshold > 0 &&
     accumulatedPoints >= effectiveThreshold &&
@@ -360,6 +363,18 @@ export function calculateItemEarnedPoints(
   if (qty <= 0 || pts <= 0) return 0;
   const eligibleQty = kickIn > 0 ? Math.max(0, qty - kickIn) : qty;
   return Math.round(eligibleQty * pts * 100) / 100;
+}
+
+export function calculateCartWideEarnedPoints(
+  totalCartQuantity: number,
+  globalCfg?: { enabled?: boolean; pointsKickInQty?: number; pointsPerUnit?: number }
+): number {
+  if (!globalCfg?.enabled) return 0;
+  return calculateItemEarnedPoints(
+    totalCartQuantity,
+    Number(globalCfg.pointsPerUnit) || 0,
+    Number(globalCfg.pointsKickInQty) || 0
+  );
 }
 
 /**

@@ -11,12 +11,15 @@ import {
 } from "@/types/commerce";
 import { DiscountCode } from "@/types/auth";
 import {
+  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
 
 export interface GlobalCartPointsConfig {
   enabled: boolean;
+  pointsKickInQty?: number;
+  pointsPerUnit?: number;
   pointsThreshold: number;
   discountPercentage: number;
 }
@@ -31,6 +34,8 @@ export async function readGlobalCartPointsConfig(
     const d = snap.data() || {};
     return {
       enabled: Boolean(d.enabled),
+      pointsKickInQty: Number(d.pointsKickInQty) || 0,
+      pointsPerUnit: Number(d.pointsPerUnit) || 0,
       pointsThreshold: Number(d.pointsThreshold) || 0,
       discountPercentage: Number(d.discountPercentage) || 0,
     };
@@ -363,6 +368,10 @@ export async function calculateAuthoritativeQuote(params: {
   totalCartPoints = Math.round(totalCartPoints * 100) / 100;
 
   const globalCartPointsConfig = await readGlobalCartPointsConfig(params.transaction);
+  if (globalCartPointsConfig?.enabled && Number(globalCartPointsConfig.pointsPerUnit) > 0) {
+    const totalCartQuantity = canonicalItems.reduce((acc, it) => acc + it.quantity, 0);
+    totalCartPoints = calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig);
+  }
 
   // Resolve customer's accumulated qualifying points from user account if authenticated
   let accountPoints = Number(params.customerQualifyingPoints) || 0;

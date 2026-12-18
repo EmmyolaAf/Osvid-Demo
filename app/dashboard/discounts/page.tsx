@@ -53,7 +53,9 @@ export default function DiscountsPage() {
 
   // Global Cart Points Discount Settings
   const [cartPtsEnabled, setCartPtsEnabled] = useState(false);
-  const [cartPtsThreshold, setCartPtsThreshold] = useState("20");
+  const [cartPtsKickInQty, setCartPtsKickInQty] = useState("5");
+  const [cartPtsPerUnit, setCartPtsPerUnit] = useState("2");
+  const [cartPtsThreshold, setCartPtsThreshold] = useState("10");
   const [cartPtsDiscountPct, setCartPtsDiscountPct] = useState("10");
   const [savingCartPts, setSavingCartPts] = useState(false);
 
@@ -95,6 +97,8 @@ export default function DiscountsPage() {
     });
     const unsubscribeCartPts = subscribeToGlobalCartPointsSettings((cfg) => {
       setCartPtsEnabled(cfg.enabled);
+      setCartPtsKickInQty(cfg.pointsKickInQty ? String(cfg.pointsKickInQty) : "");
+      setCartPtsPerUnit(cfg.pointsPerUnit ? String(cfg.pointsPerUnit) : "");
       setCartPtsThreshold(cfg.pointsThreshold ? String(cfg.pointsThreshold) : "");
       setCartPtsDiscountPct(cfg.discountPercentage ? String(cfg.discountPercentage) : "");
     });
@@ -110,6 +114,8 @@ export default function DiscountsPage() {
       setSavingCartPts(true);
       const res = await saveGlobalCartPointsSettings({
         enabled: cartPtsEnabled,
+        pointsKickInQty: parseFloat(cartPtsKickInQty) || 0,
+        pointsPerUnit: parseFloat(cartPtsPerUnit) || 0,
         pointsThreshold: parseFloat(cartPtsThreshold) || 0,
         discountPercentage: parseFloat(cartPtsDiscountPct) || 0,
       });
@@ -330,10 +336,38 @@ export default function DiscountsPage() {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div>
               <Label className="text-xs font-bold text-slate-700 mb-1 block">
-                Overall Cart Points Threshold (pts)
+                Kick-In Qty (items)
+              </Label>
+              <Input
+                type="number"
+                step="1"
+                min="0"
+                value={cartPtsKickInQty}
+                onChange={(e) => setCartPtsKickInQty(e.target.value)}
+                placeholder="e.g. 5"
+                className="h-9 rounded-xl bg-white text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <Label className="text-xs font-bold text-slate-700 mb-1 block">
+                Points / Extra Item
+              </Label>
+              <Input
+                type="number"
+                step="0.5"
+                min="0"
+                value={cartPtsPerUnit}
+                onChange={(e) => setCartPtsPerUnit(e.target.value)}
+                placeholder="e.g. 2"
+                className="h-9 rounded-xl bg-white text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <Label className="text-xs font-bold text-slate-700 mb-1 block">
+                Cart Points Threshold (pts)
               </Label>
               <Input
                 type="number"
@@ -341,7 +375,7 @@ export default function DiscountsPage() {
                 min="0"
                 value={cartPtsThreshold}
                 onChange={(e) => setCartPtsThreshold(e.target.value)}
-                placeholder="e.g. 20"
+                placeholder="e.g. 10"
                 className="h-9 rounded-xl bg-white text-xs font-mono font-bold"
               />
             </div>
@@ -356,7 +390,7 @@ export default function DiscountsPage() {
                 max="100"
                 value={cartPtsDiscountPct}
                 onChange={(e) => setCartPtsDiscountPct(e.target.value)}
-                placeholder="e.g. 15"
+                placeholder="e.g. 10"
                 className="h-9 rounded-xl bg-white text-xs font-mono font-bold text-emerald-700"
               />
             </div>
@@ -364,7 +398,7 @@ export default function DiscountsPage() {
               <Button
                 type="submit"
                 disabled={savingCartPts}
-                className="w-full sm:w-auto h-9 px-5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl"
+                className="w-full h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl"
               >
                 {savingCartPts ? (
                   <>
@@ -372,7 +406,7 @@ export default function DiscountsPage() {
                     Saving...
                   </>
                 ) : (
-                  "Save Cart Discount Rule"
+                  "Save Cart Rule"
                 )}
               </Button>
             </div>

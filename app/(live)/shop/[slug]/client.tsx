@@ -44,7 +44,8 @@ interface ProductDetailsClientProps {
 
 export default function ProductDetailsClient({ product }: ProductDetailsClientProps) {
   const searchParams = useSearchParams();
-  const { addToCart, initiateBuyNow, openCart } = useCart();
+  const { addToCart, initiateBuyNow, openCart, globalCartPointsConfig } = useCart();
+  const [showCartRewardsInfo, setShowCartRewardsInfo] = useState(false);
   const isVariable =
     product.productType === "variable" &&
     ((Array.isArray(product.variations) && product.variations.length > 0) ||
@@ -671,7 +672,7 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
             )}
 
             {/* Commercial Points Highlight ONLY if assigned */}
-            {hasAssignedPoints && ptsPerUnit > 0 && (
+            {hasAssignedPoints && ptsPerUnit > 0 && !globalCartPointsConfig?.enabled && (
               <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-xs text-amber-300">
                 <span>Earns {ptsPerUnit} points per unit</span>
                 {wholesaleKickInThreshold > 0 && wholesaleDiscountPct > 0 && (
@@ -682,6 +683,50 @@ export default function ProductDetailsClient({ product }: ProductDetailsClientPr
               </div>
             )}
           </div>
+
+          {/* Subtle Cart-Wide Point System Info Button */}
+          {globalCartPointsConfig?.enabled &&
+            globalCartPointsConfig.pointsThreshold > 0 &&
+            globalCartPointsConfig.discountPercentage > 0 && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCartRewardsInfo((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <Sparkles size={13} className="text-orange-500 shrink-0" />
+                    <span>
+                      Cart-Wide Rewards: Save {globalCartPointsConfig.discountPercentage}% at{" "}
+                      {globalCartPointsConfig.pointsThreshold} pts
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium shrink-0">
+                    <HelpCircle size={12} />
+                    <span>{showCartRewardsInfo ? "Hide" : "Details"}</span>
+                  </span>
+                </button>
+                {showCartRewardsInfo && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70 text-[11px] text-slate-600 leading-relaxed">
+                    {Number(globalCartPointsConfig.pointsPerUnit) > 0 ? (
+                      <>
+                        {Number(globalCartPointsConfig.pointsKickInQty) > 0
+                          ? `Add ${globalCartPointsConfig.pointsKickInQty}+ total items across any products in your cart to start earning ${globalCartPointsConfig.pointsPerUnit} pts per additional item. `
+                          : `Earn ${globalCartPointsConfig.pointsPerUnit} pts for every item in your cart. `}
+                        Reach <strong>{globalCartPointsConfig.pointsThreshold} pts</strong> to unlock{" "}
+                        <strong>{globalCartPointsConfig.discountPercentage}% off</strong> your entire cart!
+                      </>
+                    ) : (
+                      <>
+                        Collect <strong>{globalCartPointsConfig.pointsThreshold} pts</strong> across your cart
+                        to unlock <strong>{globalCartPointsConfig.discountPercentage}% off</strong> your
+                        entire order!
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Variable Product Specification Picker */}
           {isVariable && (

@@ -3026,6 +3026,8 @@ export async function deletePickupLocationFromDb(id: string): Promise<MutationRe
 
 export interface GlobalCartPointsSettings {
   enabled: boolean;
+  pointsKickInQty?: number;
+  pointsPerUnit?: number;
   pointsThreshold: number;
   discountPercentage: number;
   updatedAt?: string;
@@ -3038,6 +3040,8 @@ export async function getGlobalCartPointsSettings(): Promise<GlobalCartPointsSet
       const data = snap.data();
       return {
         enabled: Boolean(data.enabled),
+        pointsKickInQty: Number(data.pointsKickInQty) || 0,
+        pointsPerUnit: Number(data.pointsPerUnit) || 0,
         pointsThreshold: Number(data.pointsThreshold) || 0,
         discountPercentage: Number(data.discountPercentage) || 0,
         updatedAt: data.updatedAt,
@@ -3046,7 +3050,7 @@ export async function getGlobalCartPointsSettings(): Promise<GlobalCartPointsSet
   } catch (err) {
     console.warn("Failed to load global cart points settings:", err);
   }
-  return { enabled: false, pointsThreshold: 0, discountPercentage: 0 };
+  return { enabled: false, pointsKickInQty: 0, pointsPerUnit: 0, pointsThreshold: 0, discountPercentage: 0 };
 }
 
 export function subscribeToGlobalCartPointsSettings(
@@ -3060,16 +3064,18 @@ export function subscribeToGlobalCartPointsSettings(
         const data = snap.data();
         callback({
           enabled: Boolean(data.enabled),
+          pointsKickInQty: Number(data.pointsKickInQty) || 0,
+          pointsPerUnit: Number(data.pointsPerUnit) || 0,
           pointsThreshold: Number(data.pointsThreshold) || 0,
           discountPercentage: Number(data.discountPercentage) || 0,
           updatedAt: data.updatedAt,
         });
       } else {
-        callback({ enabled: false, pointsThreshold: 0, discountPercentage: 0 });
+        callback({ enabled: false, pointsKickInQty: 0, pointsPerUnit: 0, pointsThreshold: 0, discountPercentage: 0 });
       }
     },
     () => {
-      callback({ enabled: false, pointsThreshold: 0, discountPercentage: 0 });
+      callback({ enabled: false, pointsKickInQty: 0, pointsPerUnit: 0, pointsThreshold: 0, discountPercentage: 0 });
     }
   );
 }
@@ -3080,6 +3086,8 @@ export async function saveGlobalCartPointsSettings(
   try {
     const payload: GlobalCartPointsSettings = {
       enabled: Boolean(settings.enabled),
+      pointsKickInQty: Math.max(0, Number(settings.pointsKickInQty) || 0),
+      pointsPerUnit: Math.max(0, Number(settings.pointsPerUnit) || 0),
       pointsThreshold: Math.max(0, Number(settings.pointsThreshold) || 0),
       discountPercentage: Math.min(100, Math.max(0, Number(settings.discountPercentage) || 0)),
       updatedAt: new Date().toISOString(),

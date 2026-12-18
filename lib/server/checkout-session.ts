@@ -19,6 +19,7 @@ import {
   validateDeliveryDetails,
 } from "@/lib/server/pricing";
 import {
+  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
@@ -324,6 +325,10 @@ export async function createCheckoutSession(
     totalCartPoints = Math.round(totalCartPoints * 100) / 100;
 
     const globalCartPointsConfig = await readGlobalCartPointsConfig(transaction);
+    if (globalCartPointsConfig?.enabled && Number(globalCartPointsConfig.pointsPerUnit) > 0) {
+      const totalCartQuantity = productDocs.reduce((acc, p) => acc + p.item.quantity, 0);
+      totalCartPoints = calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig);
+    }
 
     // Fetch customer's account qualifying points if authenticated
     let accountPoints = 0;
