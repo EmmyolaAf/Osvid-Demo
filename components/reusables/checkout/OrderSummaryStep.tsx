@@ -45,7 +45,7 @@ export function OrderSummaryStep() {
     discountValue: number;
   } | null>(null);
 
-  const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
+  const accountPoints = 0; // Points bank disabled
 
   const computeClientQuoteFallback = (couponDiscountAmount: number = 0) => {
     let fallbackSubtotal = 0;

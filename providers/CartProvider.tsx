@@ -12,6 +12,7 @@ import {
 import { useRouter } from "next/navigation";
 import { PricingTierItem } from "@/types/auth";
 import {
+  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
@@ -144,13 +145,21 @@ export function getEffectiveCartItemPrice(
   );
 
   const activeItems = allItems && allItems.length > 0 ? allItems : [item];
-  const totalCartPoints =
+  const perItemPoints =
     Math.round(
       activeItems.reduce(
         (acc, i) => acc + calculateItemEarnedPoints(i.quantity, i.pointsPerUnit, i.pointsKickInQty),
         0
       ) * 100
     ) / 100;
+  const totalCartQuantity = activeItems.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0);
+  const cartWidePoints =
+    !ignorePointsDiscount &&
+    globalCartPointsConfig?.enabled &&
+    Number(globalCartPointsConfig?.pointsPerUnit) > 0
+      ? calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig)
+      : 0;
+  const totalCartPoints = Math.max(perItemPoints, cartWidePoints);
   const totalAccumulatedPoints =
     Math.round((totalCartPoints + (Number(accountQualifyingPoints) || 0)) * 100) / 100;
 
@@ -586,7 +595,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (existingIndex >= 0) {
           return prevCart.map((item, idx) =>
             idx === existingIndex
-              ? { ...item, quantity: item.quantity + quantity }
+              ? { ...item, ...product, quantity: item.quantity + quantity }
               : item
           );
         }
@@ -669,13 +678,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       return sum + unitPrice * item.quantity;
     }, 0);
-    const totalCartPoints =
+    const perItemPoints =
       Math.round(
         cart.reduce(
           (sum, item) => sum + calculateItemEarnedPoints(item.quantity, item.pointsPerUnit, item.pointsKickInQty),
           0
         ) * 100
       ) / 100;
+    const cartWidePoints =
+      globalCartPointsConfig?.enabled && Number(globalCartPointsConfig.pointsPerUnit) > 0
+        ? calculateCartWideEarnedPoints(totalItems, globalCartPointsConfig)
+        : 0;
+    const totalCartPoints = Math.max(perItemPoints, cartWidePoints);
     return { totalItems, subtotal, subtotalWithoutPoints, totalCartPoints };
   }, [cart, accountQualifyingPoints, globalCartPointsConfig]);
 

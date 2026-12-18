@@ -15,7 +15,7 @@ interface CartItemProps {
 export function CartItem({ item }: CartItemProps) {
   const { updateQuantity, removeFromCart, cart, globalCartPointsConfig } = useCart();
   const { userProfile } = useAuth();
-  const accountPoints = Number(userProfile?.accumulatedQualifyingPoints) || 0;
+  const accountPoints = 0; // Points bank disabled
   const [isUpdating, setIsUpdating] = useState(false);
 
   const handleQuantityChange = (e: ChangeEvent<HTMLInputElement>) => {

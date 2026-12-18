@@ -11,6 +11,7 @@ import {
 } from "@/types/commerce";
 import { DiscountCode } from "@/types/auth";
 import {
+  calculateCartWideEarnedPoints,
   calculateEffectiveVariantPrice,
   calculateItemEarnedPoints,
 } from "@/lib/pricing/variant-pricing-engine";
@@ -367,6 +368,11 @@ export async function calculateAuthoritativeQuote(params: {
   totalCartPoints = Math.round(totalCartPoints * 100) / 100;
 
   const globalCartPointsConfig = await readGlobalCartPointsConfig(params.transaction);
+  if (globalCartPointsConfig?.enabled && Number(globalCartPointsConfig.pointsPerUnit) > 0) {
+    const totalCartQuantity = canonicalItems.reduce((acc, it) => acc + it.quantity, 0);
+    const cartWidePoints = calculateCartWideEarnedPoints(totalCartQuantity, globalCartPointsConfig);
+    totalCartPoints = Math.max(totalCartPoints, cartWidePoints);
+  }
 
   // Points bank disabled: points are calculated strictly from the current cart
   const accountPoints = 0;
