@@ -354,30 +354,52 @@ function VisualEditorToolbarInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedElement?.id]);
 
-  // Realtime live DOM updates when inspector form changes
+  // Realtime live updates when inspector form changes
   const updateSelectedDOM = (updates: Partial<ElementStyleOverride>) => {
     if (!selectedElement || !selectedElement.domElement) return;
 
     const el = selectedElement.domElement;
-    const textTarget =
-      (el.querySelector("[data-editable-text='true']") as HTMLElement | null) || el;
+    const isHeroElement = selectedElement.id.startsWith("hero-");
 
-    if (updates.html !== undefined) {
-      const cleanHtml = sanitizeRichTextHtml(updates.html);
-      if (textTarget !== el || !el.querySelector("svg")) {
-        textTarget.innerHTML = cleanHtml;
-      }
-    } else if (updates.text !== undefined) {
-      if (textTarget !== el) {
-        textTarget.innerText = updates.text;
-      } else if (
-        el.childElementCount === 0 ||
-        ((el.tagName === "BUTTON" ||
-          el.tagName === "SPAN" ||
-          el.tagName.startsWith("H") ||
-          el.tagName === "P") &&
-          !el.querySelector("svg"))
-      ) {
+    // Track pending overrides
+    const nextOverride: ElementStyleOverride = {
+      selector: selectedElement.selector || getElementSelector(el),
+      originalText: selectedElement.originalText || selectedElement.text,
+      tagName: el.tagName,
+      page: pathname,
+      ...(pendingOverrides[selectedElement.id] || {}),
+      ...updates,
+    };
+
+    const nextPending = {
+      ...pendingOverrides,
+      [selectedElement.id]: nextOverride,
+    };
+    setPendingOverrides(nextPending);
+
+    if (isHeroElement) {
+      // For React-rendered hero slides, update via osvid_content_updated event
+      // instead of mutating React-managed child DOM nodes directly.
+      const previewContent: SiteContent = {
+        ...siteContent,
+        elements: {
+          ...(siteContent.elements || {}),
+          ...nextPending,
+        },
+      };
+      window.dispatchEvent(new CustomEvent("osvid_content_updated", { detail: previewContent }));
+      return;
+    }
+
+    const isSafeLeaf =
+      el.childElementCount === 0 || el.getAttribute("data-osvid-rich") === "true";
+
+    if (isSafeLeaf) {
+      if (updates.html !== undefined) {
+        const cleanHtml = sanitizeRichTextHtml(updates.html);
+        el.setAttribute("data-osvid-rich", "true");
+        el.innerHTML = cleanHtml;
+      } else if (updates.text !== undefined) {
         el.innerText = updates.text;
       }
     }
@@ -386,19 +408,6 @@ function VisualEditorToolbarInner() {
     if (updates.borderRadius !== undefined) el.style.borderRadius = updates.borderRadius;
     if (updates.fontSize !== undefined) el.style.fontSize = updates.fontSize;
     if (updates.fontWeight !== undefined) el.style.fontWeight = updates.fontWeight;
-
-    // Track pending overrides to save to codebase with robust selector & originalText
-    setPendingOverrides((prev) => ({
-      ...prev,
-      [selectedElement.id]: {
-        selector: selectedElement.selector || getElementSelector(el),
-        originalText: selectedElement.originalText || selectedElement.text,
-        tagName: el.tagName,
-        page: pathname,
-        ...(prev[selectedElement.id] || {}),
-        ...updates,
-      },
-    }));
   };
 
   const captureRichSelection = () => {

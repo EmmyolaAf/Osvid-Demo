@@ -92,52 +92,39 @@ export function applyElementOverridesToDOM(elements: Record<string, ElementStyle
   for (const [id, style] of Object.entries(elements)) {
     if (!id || !style) continue;
 
-    const el = findTargetElement(id, style);
-    if (el) {
-      // Ensure element retains its data-editable-id for instant subsequent lookup
-      if (!el.getAttribute("data-editable-id")) {
-        el.setAttribute("data-editable-id", id);
-      }
+    // Hero slide elements are rendered authoritatively in React by HeroSection;
+    // never mutate their DOM directly (avoids React reconciliation crashes).
+    if (id.startsWith("hero-")) continue;
 
-      // Apply rich-text HTML override (partial text colors) or plain text override
-      if (style.html !== undefined && style.html !== null && style.html.trim() !== "") {
-        const cleanHtml = sanitizeRichTextHtml(style.html);
-        if (["BUTTON", "A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "SPAN"].includes(el.tagName)) {
-          const textTarget = el.querySelector("[data-editable-text='true']") as HTMLElement | null;
-          if (textTarget) {
-            textTarget.innerHTML = cleanHtml;
-          } else if (!el.querySelector("svg")) {
+    try {
+      const el = findTargetElement(id, style);
+      if (el) {
+        if (!el.getAttribute("data-editable-id")) {
+          el.setAttribute("data-editable-id", id);
+        }
+
+        const isSafeLeafOrApplied =
+          el.childElementCount === 0 || el.getAttribute("data-osvid-rich") === "true";
+
+        if (isSafeLeafOrApplied) {
+          if (style.html !== undefined && style.html !== null && style.html.trim() !== "") {
+            const cleanHtml = sanitizeRichTextHtml(style.html);
+            el.setAttribute("data-osvid-rich", "true");
             el.innerHTML = cleanHtml;
+          } else if (style.text !== undefined && style.text !== null) {
+            el.innerText = style.text;
           }
         }
-      } else if (style.text !== undefined && style.text !== null) {
-        // Only replace innerText if it doesn't destroy complex interactive child components
-        const textTarget = el.querySelector("[data-editable-text='true']") as HTMLElement | null;
-        if (textTarget) {
-          textTarget.innerText = style.text;
-        } else if (el.childElementCount === 0 || (["BUTTON", "A", "H1", "H2", "H3", "H4", "H5", "H6", "P", "SPAN"].includes(el.tagName) && !el.querySelector("svg"))) {
-          el.innerText = style.text;
-        }
-      }
 
-      if (style.textColor) {
-        el.style.color = style.textColor;
+        if (style.textColor) el.style.color = style.textColor;
+        if (style.backgroundColor) el.style.backgroundColor = style.backgroundColor;
+        if (style.borderRadius) el.style.borderRadius = style.borderRadius;
+        if (style.fontSize) el.style.fontSize = style.fontSize;
+        if (style.fontWeight) el.style.fontWeight = style.fontWeight;
+        if (style.padding) el.style.padding = style.padding;
       }
-      if (style.backgroundColor) {
-        el.style.backgroundColor = style.backgroundColor;
-      }
-      if (style.borderRadius) {
-        el.style.borderRadius = style.borderRadius;
-      }
-      if (style.fontSize) {
-        el.style.fontSize = style.fontSize;
-      }
-      if (style.fontWeight) {
-        el.style.fontWeight = style.fontWeight;
-      }
-      if (style.padding) {
-        el.style.padding = style.padding;
-      }
+    } catch {
+      // Never let a single DOM override throw and crash the page
     }
   }
 }

@@ -59,8 +59,13 @@ export async function POST(req: NextRequest) {
       updatedBy: user.displayName || user.email || "Administrator",
     };
 
-    // Write updated content DIRECTLY to the codebase file on disk
-    await fs.writeFile(contentFilePath, JSON.stringify(updatedContent, null, 2), "utf8");
+    // Write updated content to local data/ directory if writable (dev); Cloud Run uses Firestore
+    try {
+      await fs.mkdir(dataDir, { recursive: true });
+      await fs.writeFile(contentFilePath, JSON.stringify(updatedContent, null, 2), "utf8");
+    } catch {
+      // Cloud Run standalone container may not persist local disk; Firestore below is authoritative
+    }
 
     // Manage 7-day (1-week) change log
     const now = Date.now();
@@ -94,14 +99,18 @@ export async function POST(req: NextRequest) {
 
     validLogs.unshift(newLogEntry);
 
-    // Save pruned & updated logs to disk
-    await fs.writeFile(logsFilePath, JSON.stringify(validLogs, null, 2), "utf8");
-
-    // Realtime dual-write to Firestore for multi-tab synchronization (fail-safe)
     try {
-      await adminDb.collection("site_content").doc("homepage").set(updatedContent, { merge: true });
+      await fs.writeFile(logsFilePath, JSON.stringify(validLogs, null, 2), "utf8");
+    } catch {
+      // Ignore read-only/ephemeral disk in Cloud Run
+    }
+
+    // Authoritative persistence to Cloud Firestore
+    await adminDb.collection("site_content").doc("homepage").set(updatedContent, { merge: true });
+    try {
+      await adminDb.collection("website_change_logs").doc(newLogEntry.id).set(newLogEntry);
     } catch (e) {
-      console.warn("Firestore sync warning in website-content/save:", e);
+      console.warn("Firestore change log warning:", e);
     }
 
     return NextResponse.json({
