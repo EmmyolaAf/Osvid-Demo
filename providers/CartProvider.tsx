@@ -25,8 +25,8 @@ import {
 } from "@/lib/firebase/firestore";
 import { doc, getDoc, setDoc, deleteDoc, collection } from "firebase/firestore";
 
-const getCartVariationKey = (p: { variationId?: string; variant?: string }) =>
-  (p.variationId || p.variant || "default").trim().toLowerCase();
+const getCartVariationKey = (p: { variationId?: string; variant?: string; sku?: string }) =>
+  (p.variationId || p.variant || p.sku || "default").trim().toLowerCase();
 
 function deduplicateCartItems(items: CartItem[]): CartItem[] {
   if (!Array.isArray(items)) return [];
@@ -436,15 +436,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             const mergedMap = new Map<string, CartItem>();
             const addOrMax = (items: CartItem[]) => {
               items.forEach((ci) => {
-                const key = `${ci.id}_${ci.variationId || ci.variant || "default"}`;
+                if (!ci || !ci.id) return;
+                const key = `${ci.id}::${getCartVariationKey(ci)}`;
                 const existing = mergedMap.get(key);
                 if (existing) {
                   mergedMap.set(key, {
                     ...existing,
-                    quantity: Math.max(existing.quantity, ci.quantity),
+                    quantity: Math.max(existing.quantity, Number(ci.quantity) || 1),
                   });
                 } else {
-                  mergedMap.set(key, ci);
+                  mergedMap.set(key, { ...ci, quantity: Math.max(1, Number(ci.quantity) || 1) });
                 }
               });
             };
@@ -485,19 +486,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               setCart((localCart) => {
                 const mergedMap = new Map<string, CartItem>();
                 cloudItems.forEach((ci) => {
-                  const key = `${ci.id}_${ci.variationId || ci.variant || "default"}`;
-                  mergedMap.set(key, ci);
+                  if (!ci || !ci.id) return;
+                  const key = `${ci.id}::${getCartVariationKey(ci)}`;
+                  mergedMap.set(key, { ...ci, quantity: Math.max(1, Number(ci.quantity) || 1) });
                 });
                 localCart.forEach((li) => {
-                  const key = `${li.id}_${li.variationId || li.variant || "default"}`;
+                  if (!li || !li.id) return;
+                  const key = `${li.id}::${getCartVariationKey(li)}`;
                   const existing = mergedMap.get(key);
                   if (existing) {
                     mergedMap.set(key, {
                       ...existing,
-                      quantity: Math.max(existing.quantity, li.quantity),
+                      quantity: Math.max(existing.quantity, Number(li.quantity) || 1),
                     });
                   } else {
-                    mergedMap.set(key, li);
+                    mergedMap.set(key, { ...li, quantity: Math.max(1, Number(li.quantity) || 1) });
                   }
                 });
                 const merged = Array.from(mergedMap.values());

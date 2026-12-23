@@ -352,8 +352,10 @@ export default function ProductCard({
     let totalAmount = 0;
     let totalPoints = 0;
     let totalSavings = 0;
-    for (const v of product.variations) {
-      const qty = varQuantities[v.id] || 0;
+    for (let vIdx = 0; vIdx < product.variations.length; vIdx++) {
+      const v = product.variations[vIdx];
+      const vKey = v.id || v.sku || v.name || `var_${vIdx}`;
+      const qty = varQuantities[vKey] || 0;
       if (qty <= 0) continue;
       const vBasePrice = Number(v.discountPrice || v.salePrice || v.price || 0);
       const vKickIn = Number(v.pointsKickInQty || product.pointsKickInQty || 0);
@@ -391,27 +393,30 @@ export default function ProductCard({
 
   const handleModalAddToCart = async () => {
     if (isMultiVariationMode) {
-      const selectedVars = (product.variations || []).filter(
-        (v: any) => (varQuantities[v.id] || 0) > 0
-      );
+      const selectedVars = (product.variations || [])
+        .map((v: any, vIdx: number) => ({
+          v,
+          vKey: v.id || v.sku || v.name || `var_${vIdx}`,
+        }))
+        .filter(({ vKey }) => (varQuantities[vKey] || 0) > 0);
       if (selectedVars.length === 0) {
         toast.warning("Set a quantity of at least 1 for one or more options.");
         return;
       }
       setIsAddingToCart(true);
       try {
-        for (const v of selectedVars) {
-          const qty = varQuantities[v.id] || 1;
+        for (const { v, vKey } of selectedVars) {
+          const qty = varQuantities[vKey] || 1;
           const vRegularPrice = Number(v.regularPrice || v.price || displayPrice || 0);
           const vSaleRaw = Number(v.discountPrice || v.salePrice || 0);
           const vSalePrice = vSaleRaw > 0 && vSaleRaw < vRegularPrice ? vSaleRaw : undefined;
-          const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || "Option";
+          const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${vKey}`;
           const cartItem: Omit<CartItem, "cartItemId" | "quantity"> = {
             id: product.id,
             name: product.name,
             imageUrl: v.imageUrl || mainImage,
             variant: vLabel,
-            variationId: v.id,
+            variationId: vKey,
             variationAttributes: v.attributes,
             sku: v.sku,
             pricingTierId: v.pricingTierId || product.pricingTierId,
@@ -506,18 +511,21 @@ export default function ProductCard({
 
   const handleModalBuyNow = async () => {
     if (isMultiVariationMode) {
-      const selectedVars = (product.variations || []).filter(
-        (v: any) => (varQuantities[v.id] || 0) > 0
-      );
+      const selectedVars = (product.variations || [])
+        .map((v: any, vIdx: number) => ({
+          v,
+          vKey: v.id || v.sku || v.name || `var_${vIdx}`,
+        }))
+        .filter(({ vKey }) => (varQuantities[vKey] || 0) > 0);
       if (selectedVars.length === 0) {
         toast.warning("Set a quantity of at least 1 for one or more options.");
         return;
       }
       if (selectedVars.length === 1) {
-        const v = selectedVars[0];
-        const qty = varQuantities[v.id] || 1;
+        const { v, vKey } = selectedVars[0];
+        const qty = varQuantities[vKey] || 1;
         const vPrice = Number(v.discountPrice || v.salePrice || v.price || displayPrice || 0);
-        const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || "Option";
+        const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${vKey}`;
         setIsOptionModalOpen(false);
         initiateBuyNow(
           {
@@ -525,7 +533,7 @@ export default function ProductCard({
             name: product.name,
             imageUrl: v.imageUrl || mainImage,
             variant: vLabel,
-            variationId: v.id,
+            variationId: vKey,
             variationAttributes: v.attributes,
             sku: v.sku,
             pricingTierId: v.pricingTierId || product.pricingTierId,
@@ -1006,9 +1014,10 @@ export default function ProductCard({
                     Select one or multiple options &amp; quantities:
                   </span>
                   <div className="space-y-2.5">
-                    {product.variations.map((v: any) => {
-                      const vQty = varQuantities[v.id] || 0;
-                      const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${v.id.slice(0, 6)}`;
+                    {product.variations.map((v: any, vIdx: number) => {
+                      const vKey = v.id || v.sku || v.name || `var_${vIdx}`;
+                      const vQty = varQuantities[vKey] || 0;
+                      const vLabel = v.name || Object.values(v.attributes || {}).join(" / ") || `Option ${vIdx + 1}`;
                       const vRegPrice = Number(v.regularPrice || v.price || 0);
                       const vSaleRaw = Number(v.discountPrice || v.salePrice || 0);
                       const vHasSale = vSaleRaw > 0 && vSaleRaw < vRegPrice;
@@ -1032,7 +1041,7 @@ export default function ProductCard({
 
                       return (
                         <div
-                          key={v.id}
+                          key={vKey}
                           className={`p-3.5 rounded-2xl border transition-all space-y-2 ${
                             vQty > 0
                               ? "border-orange-500 bg-orange-50/40 shadow-xs"
@@ -1077,7 +1086,7 @@ export default function ProductCard({
                                 onClick={() =>
                                   setVarQuantities((prev) => ({
                                     ...prev,
-                                    [v.id]: Math.max(0, (prev[v.id] || 0) - 1),
+                                    [vKey]: Math.max(0, (prev[vKey] || 0) - 1),
                                   }))
                                 }
                                 className="h-7 w-7 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer"
@@ -1092,7 +1101,7 @@ export default function ProductCard({
                                   const parsed = parseInt(e.target.value, 10);
                                   setVarQuantities((prev) => ({
                                     ...prev,
-                                    [v.id]: !isNaN(parsed) && parsed >= 0 ? parsed : 0,
+                                    [vKey]: !isNaN(parsed) && parsed >= 0 ? parsed : 0,
                                   }));
                                 }}
                                 aria-label={`${vLabel} quantity`}
@@ -1103,7 +1112,7 @@ export default function ProductCard({
                                 onClick={() =>
                                   setVarQuantities((prev) => ({
                                     ...prev,
-                                    [v.id]: (prev[v.id] || 0) + 1,
+                                    [vKey]: (prev[vKey] || 0) + 1,
                                   }))
                                 }
                                 className="h-7 w-7 rounded-lg text-slate-800 font-extrabold hover:bg-slate-100 flex items-center justify-center cursor-pointer"
