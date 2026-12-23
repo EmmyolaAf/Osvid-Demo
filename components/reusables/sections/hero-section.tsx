@@ -5,7 +5,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination, EffectFade } from "swiper/modules";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Phone } from "lucide-react";
+import { ArrowRight, Phone, ChevronLeft, ChevronRight, Pause } from "lucide-react";
 import "swiper/css";
 import "swiper/css/pagination";
 import "swiper/css/effect-fade";
@@ -25,6 +25,7 @@ export default function HeroSection() {
   const swiperRef = useRef<any>(null);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [isEditorPaused, setIsEditorPaused] = useState(false);
+  const [isInVisualEditMode, setIsInVisualEditMode] = useState(false);
   const [isHoveredInEdit, setIsHoveredInEdit] = useState(false);
 
   useEffect(() => {
@@ -35,10 +36,18 @@ export default function HeroSection() {
     };
     const handleEditorPause = (e: any) => {
       setIsEditorPaused(Boolean(e?.detail?.paused));
+      if (e?.detail?.editMode !== undefined) {
+        setIsInVisualEditMode(Boolean(e.detail.editMode));
+      }
     };
 
-    if (typeof document !== "undefined" && document.body.hasAttribute("data-visual-editing-paused")) {
-      setIsEditorPaused(true);
+    if (typeof document !== "undefined") {
+      if (document.body.hasAttribute("data-visual-editing-paused")) {
+        setIsEditorPaused(true);
+      }
+      if (document.body.hasAttribute("data-visual-editing")) {
+        setIsInVisualEditMode(true);
+      }
     }
 
     window.addEventListener("osvid_content_updated", handleUpdate);
@@ -49,7 +58,7 @@ export default function HeroSection() {
     };
   }, []);
 
-  const shouldPauseSlideshow = isEditorPaused || isHoveredInEdit;
+  const shouldPauseSlideshow = isEditorPaused || isHoveredInEdit || isInVisualEditMode;
 
   useEffect(() => {
     const swiper = swiperRef.current;
@@ -60,6 +69,21 @@ export default function HeroSection() {
       swiper.autoplay.start();
     }
   }, [shouldPauseSlideshow]);
+
+  const goToSlide = (targetIdx: number) => {
+    const safeIdx = ((targetIdx % slides.length) + slides.length) % slides.length;
+    const swiper = swiperRef.current;
+    if (swiper) {
+      if (typeof swiper.slideToLoop === "function") {
+        swiper.slideToLoop(safeIdx);
+      } else if (typeof swiper.slideTo === "function") {
+        swiper.slideTo(safeIdx);
+      }
+    }
+    setActiveIndex(safeIdx);
+    setCurrentRealIndex(safeIdx);
+    setContentIsVisible(true);
+  };
 
   const getSlideElementId = (
     slideIdx: number,
@@ -187,6 +211,13 @@ export default function HeroSection() {
 
   const handleSlideChange = (swiper: { realIndex: number }) => {
     setActiveIndex(swiper.realIndex);
+    if (shouldPauseSlideshow) {
+      // In edit mode, jump immediately without animation race conditions
+      isAnimatingRef.current = false;
+      setCurrentRealIndex(swiper.realIndex);
+      setContentIsVisible(true);
+      return;
+    }
     if (isAnimatingRef.current) return;
     isAnimatingRef.current = true;
 
@@ -439,6 +470,52 @@ export default function HeroSection() {
           </SwiperSlide>
         ))}
       </Swiper>
+
+      {/* Edit-Mode Slide Navigation Bar */}
+      {isInVisualEditMode && (
+        <div
+          data-no-edit="true"
+          className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur-md text-white border border-white/20 px-3 py-1.5 rounded-2xl shadow-2xl flex items-center gap-2"
+        >
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300 px-1.5">
+            <Pause className="w-3 h-3" />
+            Paused
+          </span>
+          <div className="h-4 w-px bg-white/20" />
+          <button
+            type="button"
+            onClick={() => goToSlide(currentRealIndex - 1)}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors cursor-pointer"
+            title="Previous Slide"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-1">
+            {slides.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => goToSlide(idx)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  currentRealIndex === idx
+                    ? "bg-[#F76001] text-white shadow-sm"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                }`}
+              >
+                Slide {idx + 1}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => goToSlide(currentRealIndex + 1)}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white transition-colors cursor-pointer"
+            title="Next Slide"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Custom Pagination */}
       <div className="hero-pagination absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex justify-center gap-2 w-full" />

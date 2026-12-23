@@ -129,7 +129,8 @@ function VisualEditorToolbarInner() {
     }
   }, [searchParams]);
 
-  // Pause hero slideshow while editing / saving; resume only after save completes
+  // Pause hero slideshow whenever edit mode is active (select mode, editing, or saving);
+  // resume only when switched to Preview mode or exiting Visual Editor after save completes.
   useEffect(() => {
     if (typeof document === "undefined") return;
     if (isEditMode) {
@@ -139,7 +140,8 @@ function VisualEditorToolbarInner() {
     }
     const shouldPauseHero =
       isEditMode &&
-      (selectedElement !== null ||
+      (isSelectMode ||
+        selectedElement !== null ||
         isConfirmModalOpen ||
         saving ||
         Object.keys(pendingOverrides).length > 0);
@@ -152,7 +154,7 @@ function VisualEditorToolbarInner() {
 
     window.dispatchEvent(
       new CustomEvent("osvid_hero_editor_state", {
-        detail: { paused: shouldPauseHero },
+        detail: { paused: shouldPauseHero, editMode: isEditMode },
       })
     );
 
@@ -161,11 +163,11 @@ function VisualEditorToolbarInner() {
       document.body.removeAttribute("data-visual-editing-paused");
       window.dispatchEvent(
         new CustomEvent("osvid_hero_editor_state", {
-          detail: { paused: false },
+          detail: { paused: false, editMode: false },
         })
       );
     };
-  }, [isEditMode, selectedElement, isConfirmModalOpen, saving, pendingOverrides]);
+  }, [isEditMode, isSelectMode, selectedElement, isConfirmModalOpen, saving, pendingOverrides]);
 
   // Load site content and apply saved element overrides on page load
   useEffect(() => {

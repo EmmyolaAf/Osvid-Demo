@@ -22,15 +22,26 @@ function findTargetElement(id: string, style: ElementStyleOverride): HTMLElement
     if (byId instanceof HTMLElement) return byId;
   } catch {}
 
-  // 2. CSS selector if recorded
+  // Hero slide elements are rendered per-slide in React and must NEVER fall back
+  // to generic CSS selectors or text matching (which would overwrite other slides).
+  if (id.startsWith("hero-")) {
+    return null;
+  }
+
+  // 2. CSS selector if recorded (only if it does not belong to a different data-editable-id)
   if (style.selector) {
     try {
       const bySelector = document.querySelector(style.selector);
-      if (bySelector instanceof HTMLElement) return bySelector;
+      if (bySelector instanceof HTMLElement) {
+        const existingId = bySelector.getAttribute("data-editable-id");
+        if (!existingId || existingId === id) {
+          return bySelector;
+        }
+      }
     } catch {}
   }
 
-  // 3. Match by originalText
+  // 3. Match by originalText (only if element does not belong to a different data-editable-id)
   if (style.originalText && style.originalText.trim()) {
     const trimmedTarget = style.originalText.trim();
     const candidateTags = style.tagName
@@ -41,6 +52,8 @@ function findTargetElement(id: string, style: ElementStyleOverride): HTMLElement
       const elements = document.getElementsByTagName(tag);
       for (let i = 0; i < elements.length; i++) {
         const el = elements[i] as HTMLElement;
+        const existingId = el.getAttribute("data-editable-id");
+        if (existingId && existingId !== id) continue;
         if (el.innerText?.trim() === trimmedTarget) {
           return el;
         }
